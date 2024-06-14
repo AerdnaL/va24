@@ -1,9 +1,9 @@
 <template>
   <div id="app">
-    <b-container>
+    <b-container class="d-flex justify-content-center mt-5">
       <b-row>
         <b-col>
-          <h1>Hello, BootstrapVueNext!</h1>
+          <h1>Titolo del Progetto</h1>
         </b-col>
       </b-row>
     </b-container>
@@ -13,7 +13,22 @@
 <script>
 export default {
   name: 'App',
-};
+  data(){
+    return {
+      data: null,
+    };
+  },
+  mounted() {
+    fetch('/MC3.json')
+        .then(response => response.json())
+        .then(data => {
+          this.data = data;
+        })
+        .catch(error => {
+          console.error('Error fetching JSON:', error);
+        });
+  },
+}
 </script>
 
 <style>
