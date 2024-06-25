@@ -1,0 +1,334 @@
+{
+    "directed": [false],
+    "graph": {},
+    "links": [
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Erin Flores"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Linda Lee"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Sharon Coleman"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["John Rivera"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Stephen Carpenter"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Lynn Everett"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Lake Chad  Catchers Limited Liability Company Worldwide"
+            ],
+            "target": ["Heather Smith"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Wright-Horn"],
+            "target": ["Lisa Fisher"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": ["Weaver LLC"],
+            "target": ["Laurie Evans"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": ["Peterson-Moore"],
+            "target": ["Kenneth Charles"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": ["Baldwin, Holden and Nelson"],
+            "target": ["Jennifer Kennedy"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Bryant-Pennington"],
+            "target": ["Angela Jones"],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "source": [
+                "Assam   Limited Liability Company",
+                "Assam   Limited Liability Company"
+            ],
+            "target": ["Samantha Stevenson"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Ianira Starfish Sagl Import"],
+            "target": ["Jordan Walsh"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Hayden, Campbell and Mendoza"],
+            "target": ["Rebecca Huang"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Torres and Sons"],
+            "target": ["Matthew King"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Jenkins, Ramirez and Patterson"],
+            "target": ["Michael Nelson"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Mar de la Aventura Pier CJSC Logistics"],
+            "target": ["Dan Mullins"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["Berg Ltd"],
+            "target": ["Christopher Spears"],
+            "type": ["Company Contacts"]
+        },
+        {
+            "source": ["South Yacht AS Investment"],
+            "target": ["Diane Thomas"],
+            "type": ["Company Contacts"]
+        }
+    ],
+    "multigraph": [false],
+    "nodes": [
+        {
+            "country": ["ZH"],
+            "id": ["Jones LLC"],
+            "product_services": ["Automobiles"],
+            "revenue_omu": [310612303.447],
+            "type": ["Company"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Coleman, Hall and Lopez"],
+            "product_services": ["Passenger cars, trucks, vans, and buses"],
+            "revenue_omu": [162734683.9969],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Oceanus"],
+            "id": ["Aqua Advancements Sashimi SE Express"],
+            "product_services": [
+                "Holding firm whose subsidiaries are engaged in the businesses of refining and chemicals, process and pollution control equipment, minerals, fertilizers, polymers and fibers, commodity trading and services, forest and consumer products, and ranching"
+            ],
+            "revenue_omu": [115004666.6728],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Utoporiana"],
+            "id": ["Makumba Ltd. Liability Co"],
+            "product_services": [
+                "Car service, car parts and accessories, automotive technology, diagnostics for repair shops, antilock braking and fuel-injection systems, auto electronics, starters, and alternators; Home (power tools for DIY enthusiasts, garden tools, household appliances, heating and warm water); and industry and trade (communication services, power tools for professional, sensors and foundry - MEMS, security systems, packaging technology)"
+            ],
+            "revenue_omu": [90986412.5191],
+            "type": ["Company"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Taylor, Taylor and Farrell"],
+            "product_services": [
+                "Fully electric vehicles (EVs) and electric vehicle powertrain components"
+            ],
+            "revenue_omu": [81466666.6728],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Osterivaro"],
+            "id": ["Gulf of Guinea   Ltd. Liability Co"],
+            "product_services": ["Unknown"],
+            "revenue_omu": ["Unknown"],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Marifada"],
+            "id": ["Seashell Sanctum Marine conservation"],
+            "product_services": ["Unknown"],
+            "revenue_omu": ["Unknown"],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Marifada"],
+            "id": ["móguǐ yú Ges.m.b.H. Marine life"],
+            "product_services": ["Unknown"],
+            "revenue_omu": ["Unknown"],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Marifada"],
+            "id": ["Sparrman's bream Tidal LC Carriers"],
+            "product_services": ["Unknown"],
+            "revenue_omu": ["Unknown"],
+            "type": ["Company"]
+        },
+        {
+            "country": ["Marifada"],
+            "id": ["Olas del Sur NV"],
+            "product_services": ["Unknown"],
+            "revenue_omu": ["Unknown"],
+            "type": ["Company"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Carpenter-Gilbert"],
+            "product_services": ["Fish; live, ornamental, freshwater"],
+            "revenue_omu": [308249623.227],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Carter, Schmidt and Mitchell"],
+            "product_services": [
+                "Fish; frozen, yellowfin tunas (Thunnus albacares), excluding fillets, fish meat of 0304, and edible fish offal of subheadings 0303.91 to 0303.99"
+            ],
+            "revenue_omu": [192637437.227],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Palmer and Sons"],
+            "product_services": [
+                "Glass; safety glass, toughened (tempered), (not of a size and shape suitable for incorporation in vehicles, aircraft, spacecraft or vessels)"
+            ],
+            "revenue_omu": [33115906.227],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Dunn, Berg and Thompson"],
+            "product_services": [
+                "Seaweeds and other algae; fit for human consumption, fresh, chilled, frozen or dried, whether or not ground"
+            ],
+            "revenue_omu": [118742327.227],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Thomas, Murray and Wilson"],
+            "product_services": ["Fish processing"],
+            "revenue_omu": [19616214.227],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Diaz and Sons"],
+            "product_services": [],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Miles Ltd"],
+            "product_services": [],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Rivas, Vasquez and Lin"],
+            "product_services": [],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Benitez Ltd"],
+            "product_services": [],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Martin and Sons"],
+            "product_services": [],
+            "type": ["Beneficial Owner"]
+        },
+        {
+            "country": ["Nalakond"],
+            "id": ["Fin Flair AG Marine"],
+            "product_services": ["Seafood and related products"],
+            "revenue_omu": [157971.6947],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Porter LLC"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Clark and Sons"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Allen-Morgan"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Fischer-Williamson"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Johnson, Lee and Rodriguez"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Bowman, Rollins and Griffin"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Hardin Group"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Crane, Joyce and Jennings"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        },
+        {
+            "country": ["ZH"],
+            "id": ["Smith and Sons"],
+            "product_services": [],
+            "type": ["Company Contacts"]
+        }
+    ]
+}

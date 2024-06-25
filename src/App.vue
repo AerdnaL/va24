@@ -7,18 +7,22 @@
         </b-col>
       </b-row>
     </b-container>
+    <ForceGraph></ForceGraph>
   </div>
 </template>
 
 <script>
+import ForceGraph from "@/components/ForceGraph1.vue";
+
 export default {
   name: 'App',
+  components: {ForceGraph},
   data(){
     return {
       data: null,
     };
   },
-  mounted() {
+/*  mounted() {
     fetch('/MC3.json')
         .then(response => response.json())
         .then(data => {
@@ -27,7 +31,7 @@ export default {
         .catch(error => {
           console.error('Error fetching JSON:', error);
         });
-  },
+  },*/
 }
 </script>
 
