@@ -7,16 +7,17 @@
         </b-col>
       </b-row>
     </b-container>
-    <ForceGraph></ForceGraph>
+    <CompanyRevenueBubbles></CompanyRevenueBubbles>
   </div>
 </template>
 
 <script>
-import ForceGraph from "@/components/ForceGraph1.vue";
+import ForceGraph1 from "@/components/ForceGraph1.vue";
+import CompanyRevenueBubbles from "@/components/CompanyRevenueBubbles.vue";
 
 export default {
   name: 'App',
-  components: {ForceGraph},
+  components: {CompanyRevenueBubbles, ForceGraph1},
   data(){
     return {
       data: null,
