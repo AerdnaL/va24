@@ -1,5 +1,18 @@
 <template>
-  <div ref="chartContainer" class="bubble-chart"></div>
+  <div class="bubble-container">
+    <!-- Dropdown menu -->
+    <div class="controls">
+      <label for="bubbleCount">Number of bubbles: </label>
+      <select id="bubbleCount" v-model="selectedBubbleCount" @change="updateBubbleCount">
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+
+    <!-- Chart -->
+    <div ref="chartContainer" class="bubble-chart"></div>
+  </div>
 </template>
 
 <script>
@@ -10,9 +23,11 @@ export default {
   data() {
     return {
       datasetUrl: "public/MC3.json",
-      width: 1000,
+      width: 800,
       height: 600,
-      maxBubbles: 50, // limit the number of bubbles
+      maxBubbles: 50, // default number
+      selectedBubbleCount: 50, // bound to dropdown
+      dataCache: null, // store loaded data to re-render without refetching
     };
   },
   methods: {
@@ -26,7 +41,7 @@ export default {
             country: d.country[0],
           }));
 
-      // 2️⃣ Sort by revenue descending and keep top N
+      // 2️⃣ Sort and keep top N
       companies = companies
           .sort((a, b) => b.revenue - a.revenue)
           .slice(0, this.maxBubbles);
@@ -42,19 +57,19 @@ export default {
       // 4️⃣ Clear previous render
       d3.select(this.$refs.chartContainer).selectAll("*").remove();
 
-      // 5️⃣ Create SVG container
+      // 5️⃣ Create SVG
       const svg = d3.select(this.$refs.chartContainer)
           .append("svg")
           .attr("width", this.width)
           .attr("height", this.height);
 
-      // 6️⃣ Create tooltip
+      // 6️⃣ Tooltip
       const tooltip = d3.select(this.$refs.chartContainer)
           .append("div")
           .attr("class", "tooltip")
           .style("opacity", 0);
 
-      // 7️⃣ Force simulation for layout
+      // 7️⃣ Force simulation
       const simulation = d3.forceSimulation(companies)
           .force("charge", d3.forceManyBody().strength(5))
           .force("center", d3.forceCenter(this.width / 2, this.height / 2))
@@ -73,16 +88,27 @@ export default {
             tooltip.html(`
             <strong>${d.id}</strong><br/>
             Country: ${d.country}<br/>
-            Revenue: $${formatRevenue(d.revenue)}
+            Revenue: ${formatRevenue(d.revenue)} OMU
           `)
                 .style("left", event.pageX + 10 + "px")
                 .style("top", event.pageY - 28 + "px");
             d3.select(this).attr("stroke", "#000").attr("stroke-width", 2);
           })
           .on("mousemove", function (event) {
+            const containerRect = event.currentTarget.closest(".bubble-chart").getBoundingClientRect();
+            const tooltipWidth = tooltip.node().offsetWidth;
+            const tooltipHeight = tooltip.node().offsetHeight;
+
+            let left = event.clientX - containerRect.left + 10;
+            let top = event.clientY - containerRect.top - 28;
+
+            // prevent tooltip from going out of bounds
+            if (left + tooltipWidth > containerRect.width) left -= tooltipWidth + 20;
+            if (top + tooltipHeight > containerRect.height) top -= tooltipHeight + 20;
+
             tooltip
-                .style("left", event.pageX + 10 + "px")
-                .style("top", event.pageY - 28 + "px");
+                .style("left", left + "px")
+                .style("top", top + "px");
           })
           .on("mouseout", function () {
             tooltip.transition().duration(300).style("opacity", 0);
@@ -90,7 +116,7 @@ export default {
           })
           .call(this.drag(simulation));
 
-      // 9️⃣ Add labels
+      // 9️⃣ Labels
       const label = svg.selectAll("text")
           .data(companies)
           .join("text")
@@ -99,7 +125,7 @@ export default {
           .attr("text-anchor", "middle")
           .style("pointer-events", "none");
 
-      // 🔟 Update positions on tick
+      // 🔟 Keep inside bounds
       simulation.on("tick", () => {
         node
             .attr("cx", d => (d.x = Math.max(radiusScale(d.revenue), Math.min(this.width - radiusScale(d.revenue), d.x))))
@@ -109,7 +135,6 @@ export default {
             .attr("x", d => d.x)
             .attr("y", d => d.y + 3);
       });
-
     },
 
     drag(simulation) {
@@ -139,7 +164,18 @@ export default {
     async fetchData() {
       const response = await fetch(this.datasetUrl);
       const data = await response.json();
+      this.dataCache = data; // cache the data
       this.createBubbleChart(data);
+    },
+
+    // Called when dropdown changes
+    updateBubbleCount() {
+      this.maxBubbles = Number(this.selectedBubbleCount);
+      if (this.dataCache) {
+        this.createBubbleChart(this.dataCache);
+      } else {
+        this.fetchData();
+      }
     },
   },
 
@@ -150,9 +186,19 @@ export default {
 </script>
 
 <style>
+.bubble-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.controls {
+  margin-bottom: 10px;
+}
+
 .bubble-chart {
-  width: 100%;
-  height: 100%;
+  width: 800px;
+  height: 600px;
   position: relative;
   background: #fafafa;
   font-family: sans-serif;
