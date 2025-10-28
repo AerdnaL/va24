@@ -540,9 +540,9 @@ export default {
 .dual-view {
   display: flex;
   flex-direction: row;
-  align-items: stretch; /* 🔥 ensures both panels are the same height */
+  align-items: stretch;
   width: 100%;
-  height: 85vh; /* or 100%, or any height you prefer */
+  height: 85vh;
   box-sizing: border-box;
 }
 
@@ -551,7 +551,7 @@ export default {
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  height: 100%; /* 🔥 both panels now take full container height */
+  height: 100%;
   box-sizing: border-box;
 }
 
