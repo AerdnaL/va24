@@ -8,15 +8,17 @@
       </b-row>
     </b-container>
     <ChordDiagram></ChordDiagram>
+    <ForceNetwork></ForceNetwork>
   </div>
 </template>
 
 <script>
 import ChordDiagram from "@/components/ChordDiagram.vue";
+import ForceNetwork from "@/components/ForceNetwork.vue";
 
 export default {
   name: 'App',
-  components: {ChordDiagram},
+  components: {ChordDiagram, ForceNetwork},
   data(){
     return {
       data: null,
