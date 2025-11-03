@@ -20,6 +20,7 @@ const suspectEntities = [
   "8327",
 ];
 
+// Node color scale by type
 const colors = d3.scaleOrdinal()
     .domain([
       "person", "organization", "company", "political_organization",
@@ -38,10 +39,11 @@ onMounted(async () => {
   data.nodes = data.nodes.map(n => ({ ...n, id: String(n.id) }));
   data.links = data.links.map(l => ({
     source: String(typeof l.source === "object" ? l.source.id : l.source),
-    target: String(typeof l.target === "object" ? l.target.id : l.target)
+    target: String(typeof l.target === "object" ? l.target.id : l.target),
+    relationship: l.relationship || l.relation || l.type || "missing"
   }));
 
-  // ✅ Extract subgraph around suspects
+  // ✅ Extract subgraph around suspects (1-hop neighbors)
   const suspectSet = new Set(suspectEntities.map(String));
   const neighborSet = new Set();
 
@@ -58,7 +60,6 @@ onMounted(async () => {
 
   dataRef.value = { nodes: filteredNodes, links: filteredLinks };
   console.log(`Loaded ${filteredNodes.length} nodes and ${filteredLinks.length} links`);
-
   renderGraph();
 });
 
@@ -76,20 +77,45 @@ function renderGraph() {
 
   const t = d3.select(tooltip.value);
 
+  // === Force simulation ===
   const simulation = d3.forceSimulation(nodes)
       .force("link", d3.forceLink(links).id(d => d.id).distance(100))
       .force("charge", d3.forceManyBody().strength(-150))
       .force("center", d3.forceCenter(width / 2, height / 2))
       .force("collision", d3.forceCollide().radius(25));
 
+  // === Link color scale ===
+  const linkColors = d3.scaleOrdinal()
+      .domain(["membership", "partnership", "ownership", "family_relationship", "missing"])
+      .range(["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ccc"]); // blue, green, red, purple, gray
+
+  // === Define arrow markers ===
+  const defs = svgEl.append("defs");
+  defs.selectAll("marker")
+      .data(["membership", "partnership", "ownership", "family_relationship", "missing"])
+      .join("marker")
+      .attr("id", d => `arrow-${d}`)
+      .attr("viewBox", "0 -5 10 10")
+      .attr("refX", 15)
+      .attr("refY", 0)
+      .attr("markerWidth", 6)
+      .attr("markerHeight", 6)
+      .attr("orient", "auto")
+      .append("path")
+      .attr("fill", d => linkColors(d))
+      .attr("d", "M0,-5L10,0L0,5");
+
+  // === Draw links ===
   const link = svgEl.append("g")
-      .attr("stroke", "#ccc")
-      .attr("stroke-opacity", 0.6)
+      .attr("stroke-opacity", 0.8)
       .selectAll("line")
       .data(links)
       .join("line")
-      .attr("stroke-width", 1.5);
+      .attr("stroke", d => linkColors(d.relationship))
+      .attr("stroke-width", 2)
+      .attr("marker-end", d => `url(#arrow-${d.relationship})`);
 
+  // === Draw nodes ===
   const node = svgEl.append("g")
       .selectAll("circle")
       .data(nodes)
@@ -100,7 +126,7 @@ function renderGraph() {
       .attr("stroke-width", d => suspectEntities.includes(d.id) ? 2.5 : 1)
       .call(drag(simulation));
 
-  // === Hover tooltip ===
+  // === Hover tooltips for nodes ===
   node
       .on("mouseover", function (event, d) {
         d3.select(this).attr("stroke-width", 3);
@@ -119,8 +145,28 @@ function renderGraph() {
         t.transition().duration(200).style("opacity", 0);
       });
 
+  // === Hover tooltips for links ===
+  link
+      .on("mouseover", function (event, d) {
+        d3.select(this).attr("stroke-width", 3);
+        const [x, y] = d3.pointer(event, svg.value);
+        t.transition().duration(150).style("opacity", 0.95);
+        t.html(`
+        <strong>Connection</strong><br/>
+        Source: ${d.source.id || d.source}<br/>
+        Target: ${d.target.id || d.target}<br/>
+        Type: ${d.relationship}
+      `)
+            .style("left", `${x + 12}px`)
+            .style("top", `${y - 12}px`);
+      })
+      .on("mouseout", function () {
+        d3.select(this).attr("stroke-width", 2);
+        t.transition().duration(200).style("opacity", 0);
+      });
+
   // === Labels for suspects only ===
-  svgEl.append("g")
+  const labels = svgEl.append("g")
       .selectAll("text")
       .data(nodes.filter(n => suspectEntities.includes(n.id)))
       .join("text")
@@ -137,7 +183,7 @@ function renderGraph() {
       });
   svgEl.call(zoom);
 
-  // === Update simulation ===
+  // === Update simulation on tick ===
   simulation.on("tick", () => {
     link
         .attr("x1", d => d.source.x)
@@ -149,12 +195,13 @@ function renderGraph() {
         .attr("cx", d => d.x)
         .attr("cy", d => d.y);
 
-    svgEl.selectAll("text")
+    labels
         .attr("x", d => d.x)
         .attr("y", d => d.y);
   });
 }
 
+// === Drag helpers ===
 function drag(simulation) {
   function dragstarted(event) {
     if (!event.active) simulation.alphaTarget(0.3).restart();
@@ -188,6 +235,7 @@ function drag(simulation) {
 svg {
   background: #fafafa;
   border: 1px solid #ddd;
+  cursor: grab;
 }
 
 .tooltip {
@@ -199,5 +247,6 @@ svg {
   pointer-events: none;
   font-size: 13px;
   line-height: 1.3;
+  transition: opacity 0.15s ease;
 }
 </style>
