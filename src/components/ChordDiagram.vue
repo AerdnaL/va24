@@ -10,6 +10,7 @@
 
     <!-- Chord diagram -->
     <div ref="chart" class="chord-chart"></div>
+    <div ref="tooltip" class="tooltip" style="opacity: 0"></div>
   </div>
 </template>
 
@@ -18,6 +19,7 @@ import * as d3 from "d3";
 import { onMounted, ref } from "vue";
 
 const chart = ref(null);
+const tooltip = ref(null);
 const dataRef = ref(null);
 const selectedEntity = ref("Mar de la Vida OJSC");
 
@@ -29,7 +31,7 @@ const entities = [
   "8327",
 ];
 
-// All possible node types (plus fallback)
+// Node types
 const allTypes = [
   "person",
   "organization",
@@ -44,23 +46,17 @@ const allTypes = [
 
 onMounted(async () => {
   try {
-    console.log("Fetching MC1.json...");
-    const response = await fetch("/MC1.json"); // ✅ Correct path
+    const response = await fetch("/MC1.json");
     if (!response.ok) throw new Error("Failed to load MC1.json");
     const data = await response.json();
-    // After: const data = await response.json();
-    data.nodes = data.nodes.map(n => ({ ...n, id: String(n.id) }));
 
-    data.links = data.links.map(l => ({
-      source: String(
-          typeof l.source === "object" ? l.source.id : l.source
-      ),
-      target: String(
-          typeof l.target === "object" ? l.target.id : l.target
-      ),
+    // ✅ Normalize IDs to strings for nodes and links
+    data.nodes = data.nodes.map((n) => ({ ...n, id: String(n.id) }));
+    data.links = data.links.map((l) => ({
+      source: String(typeof l.source === "object" ? l.source.id : l.source),
+      target: String(typeof l.target === "object" ? l.target.id : l.target),
     }));
 
-    console.log("MC1.json loaded:", data);
     dataRef.value = data;
     renderChord(selectedEntity.value);
   } catch (err) {
@@ -76,28 +72,18 @@ function updateChord() {
 function renderChord(entity) {
   const data = dataRef.value;
   if (!data) return;
+  entity = String(entity);
 
   const nodes = data.nodes || [];
   const links = data.links || [];
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
-  console.log("Rendering entity:", entity);
-  console.log("Example link:", links[0]);
-  console.log("Example node:", nodes[0]);
-
-  if (!nodeMap.has(entity)) {
-    console.warn(`Entity "${entity}" not found in nodes`);
-  }
-
   const countsByType = Object.fromEntries(allTypes.map((t) => [t, 0]));
   let connectionCount = 0;
 
   for (const link of links) {
-    const source = typeof link.source === "object" ? link.source.id : link.source;
-    const target = typeof link.target === "object" ? link.target.id : link.target;
-
-    if (source === entity || target === entity) {
-      const otherId = source === entity ? target : source;
+    if (link.source === entity || link.target === entity) {
+      const otherId = link.source === entity ? link.target : link.source;
       const node = nodeMap.get(otherId);
       const type = node?.type ?? "unknown";
       if (countsByType[type] !== undefined) countsByType[type]++;
@@ -106,17 +92,9 @@ function renderChord(entity) {
     }
   }
 
-  console.log(`Found ${connectionCount} direct connections for ${entity}`);
-  console.log("Connection counts:", countsByType);
-
-  const filteredTypes = allTypes.filter(t => countsByType[t] > 0);
-  const connections = filteredTypes.map(t => countsByType[t]);
-
-
-  if (filteredTypes.length === 0) {
-    console.warn(`No connections found for ${entity}`);
-    return;
-  }
+  const filteredTypes = allTypes.filter((t) => countsByType[t] > 0);
+  const connections = filteredTypes.map((t) => countsByType[t]);
+  if (filteredTypes.length === 0) return;
 
   const matrix = [
     [0, ...connections],
@@ -145,9 +123,8 @@ function renderChord(entity) {
         "#34495E",
       ]);
 
-// ✅ wider viewBox and safer radius math
-  const width = 800;
-  const height = 600;
+  const width = 700;
+  const height = 500;
   const radius = Math.min(width, height) / 2 - 40;
   const innerRadius = radius * 0.7;
   const outerRadius = radius * 0.85;
@@ -156,10 +133,10 @@ function renderChord(entity) {
       .select(chart.value)
       .append("svg")
       .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("width", "100%")
+      .attr("height", "400px")
       .append("g")
-      // center the drawing area perfectly
       .attr("transform", `translate(${width / 2}, ${height / 2})`);
-
 
   const chord = d3
       .chord()
@@ -170,7 +147,9 @@ function renderChord(entity) {
   const arc = d3.arc().innerRadius(innerRadius).outerRadius(outerRadius);
   const ribbon = d3.ribbon().radius(innerRadius);
 
-  // === Arcs ===
+  const t = d3.select(tooltip.value);
+
+  // === ARCS ===
   svg
       .append("g")
       .selectAll("path")
@@ -178,9 +157,21 @@ function renderChord(entity) {
       .join("path")
       .attr("fill", (d) => colors(labels[d.index]))
       .attr("stroke", (d) => d3.rgb(colors(labels[d.index])).darker())
-      .attr("d", arc);
+      .attr("d", arc)
+      .on("mouseover", function (event, d) {
+        const [x, y] = d3.pointer(event, chart.value);
+        d3.select(this).attr("stroke-width", 2);
+        t.transition().duration(200).style("opacity", 0.95);
+        t.html(`<strong>${labels[d.index]}</strong><br/>Connections: ${d.value}`)
+            .style("left", `${x + 12}px`)
+            .style("top", `${y - 12}px`);
+      })
+      .on("mouseout", function () {
+        d3.select(this).attr("stroke-width", 1);
+        t.transition().duration(200).style("opacity", 0);
+      });
 
-  // === Labels ===
+// === LABELS ===
   svg
       .append("g")
       .selectAll("text")
@@ -191,15 +182,29 @@ function renderChord(entity) {
       .attr("transform", (d) => {
         const rotate = (d.angle * 180) / Math.PI - 90;
         const flip = d.angle > Math.PI ? "rotate(180)" : "";
-        const dist = outerRadius + 35;
+        const dist = outerRadius + 20;
         return `rotate(${rotate}) translate(${dist}) ${flip}`;
       })
       .attr("text-anchor", (d) => (d.angle > Math.PI ? "end" : "start"))
       .text((d) => labels[d.index])
-      .style("font-size", "12px")
-      .style("fill", "#222");
+      .style("font-size", "16px")
+      .style("fill", "#222")
+      .style("cursor", "default")
+      .on("mouseover", function (event, d) {
+        // same pointer logic — chart.value is container div ref
+        const [x, y] = d3.pointer(event, chart.value);
+        d3.select(this).style("font-weight", "700");
+        t.transition().duration(200).style("opacity", 0.95);
+        t.html(`<strong>${labels[d.index]}</strong><br/>Connections: ${d.value}`)
+            .style("left", `${x + 12}px`)
+            .style("top", `${y - 12}px`);
+      })
+      .on("mouseout", function () {
+        d3.select(this).style("font-weight", null);
+        t.transition().duration(200).style("opacity", 0);
+      });
 
-  // === Ribbons ===
+// === RIBBONS ===
   svg
       .append("g")
       .attr("fill-opacity", 0.75)
@@ -208,7 +213,23 @@ function renderChord(entity) {
       .join("path")
       .attr("d", ribbon)
       .attr("fill", (d) => colors(labels[d.target.index]))
-      .attr("stroke", (d) => d3.rgb(colors(labels[d.target.index])).darker());
+      .attr("stroke", (d) => d3.rgb(colors(labels[d.target.index])).darker())
+      .on("mouseover", function (event, d) {
+        const [x, y] = d3.pointer(event, chart.value);
+        d3.select(this).attr("fill-opacity", 1);
+        t.transition().duration(200).style("opacity", 0.95);
+        t.html(
+            `<strong>${labels[d.source.index]}</strong> → <strong>${labels[d.target.index]}</strong><br/>Value: ${d.source.value}`
+        )
+            .style("left", `${x + 12}px`)
+            .style("top", `${y - 12}px`);
+      })
+      .on("mouseout", function () {
+        d3.select(this).attr("fill-opacity", 0.75);
+        t.transition().duration(200).style("opacity", 0);
+      });
+
+
 }
 </script>
 
@@ -216,19 +237,18 @@ function renderChord(entity) {
 .chord-container {
   position: relative;
   width: 100%;
-  max-width: 700px;   /* 👈 limite massimo in larghezza */
+  max-width: 750px;
   margin: 0 auto;
 }
 
 .controls {
+  position: relative;
+  z-index: 10;
+  margin-bottom: 1rem;
   display: flex;
-  flex-direction: row;
   align-items: center;
   gap: 0.5rem;
   font-family: sans-serif;
-  position: relative;
-  z-index: 10;        /* ensure dropdown is above the SVG */
-  margin-bottom: 1rem;
 }
 
 select {
@@ -239,20 +259,22 @@ select {
 }
 
 .chord-chart {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  max-height: 600px;
   position: relative;
   z-index: 1;
   width: 100%;
-  overflow: visible;  /* allow labels outside SVG */
+  max-height: 600px;
+  overflow: visible;
 }
 
-.chord-chart svg {
-  width: 100%;        /* si adatta al container */
-  height: auto;       /* mantiene il rapporto */
-  max-height: 400px;  /* 👈 controlla l’altezza visiva */
-  object-fit: contain;
+/* Tooltip style */
+.tooltip {
+  position: absolute;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 4px;
+  pointer-events: none;
+  font-size: 13px;
+  line-height: 1.3;
 }
 </style>
