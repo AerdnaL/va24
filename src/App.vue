@@ -7,25 +7,16 @@
         </b-col>
       </b-row>
     </b-container>
-    <CompanyRevenueBubbles></CompanyRevenueBubbles>
-    <b-container class="d-flex justify-content-center mt-5">
-      <b-row>
-        <b-col>
-          <h1>Sezione Comparativa</h1>
-        </b-col>
-      </b-row>
-    </b-container>
-    <HeatmapComponent></HeatmapComponent>
+    <ChordDiagram></ChordDiagram>
   </div>
 </template>
 
 <script>
-import CompanyRevenueBubbles from "@/components/CompanyRevenueBubbles.vue";
-import HeatmapComponent from "@/components/HeatmapComponent.vue";
+import ChordDiagram from "@/components/ChordDiagram.vue";
 
 export default {
   name: 'App',
-  components: {CompanyRevenueBubbles, HeatmapComponent},
+  components: {ChordDiagram},
   data(){
     return {
       data: null,
