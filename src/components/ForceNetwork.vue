@@ -3,7 +3,11 @@
     <!-- === Left Sidebar === -->
     <div class="controls">
       <h3>Suspected Entities</h3>
-      <div v-for="entity in suspectEntities" :key="entity" class="checkbox-item">
+      <div
+          v-for="entity in suspectEntities"
+          :key="entity"
+          class="checkbox-item"
+      >
         <input
             type="checkbox"
             :id="entity"
@@ -34,6 +38,44 @@
           {{ type.label }}
         </label>
       </div>
+
+      <h3 style="margin-top: 1rem;">Node Types</h3>
+      <div
+          v-for="type in nodeTypes"
+          :key="type.key"
+          class="checkbox-item"
+      >
+        <input
+            type="checkbox"
+            :id="'node-' + type.key"
+            v-model="activeNodeTypes"
+            :value="type.key"
+        />
+        <label :for="'node-' + type.key">
+          <span
+              class="color-box"
+              :style="{ backgroundColor: nodeColor(type.key) }"
+          ></span>
+          {{ type.label }}
+        </label>
+      </div>
+
+      <!-- ✅ Simplified Neighborhood Depth Slider -->
+      <h3 style="margin-top: 1rem;">Neighborhood Depth</h3>
+      <div class="slider-control">
+        <input
+            type="range"
+            min="1"
+            max="2"
+            step="1"
+            v-model.number="depthLevel"
+        />
+        <div class="slider-labels">
+          <span>1</span>
+          <span>2</span>
+        </div>
+        <p class="depth-value">Current depth: {{ depthLevel }}</p>
+      </div>
     </div>
 
     <!-- === Graph Area === -->
@@ -53,7 +95,6 @@ const tooltip = ref(null);
 const dataRef = ref(null);
 const simulationRef = ref(null);
 
-// suspects
 const suspectEntities = [
   "Mar de la Vida OJSC",
   "979893388",
@@ -61,8 +102,9 @@ const suspectEntities = [
   "8327",
 ];
 
-// which suspects and link types are active
 const activeSuspects = ref([...suspectEntities]);
+const depthLevel = ref(1); // ✅ only 1 or 2
+
 const linkTypes = [
   { key: "membership", label: "Membership" },
   { key: "partnership", label: "Partnership" },
@@ -70,9 +112,22 @@ const linkTypes = [
   { key: "family_relationship", label: "Family Relationship" },
   { key: "missing", label: "Unknown / Other" },
 ];
-const activeLinkTypes = ref(linkTypes.map((t) => t.key)); // start with all checked
+const activeLinkTypes = ref(linkTypes.map((t) => t.key));
 
-// color scales
+const nodeTypes = [
+  { key: "person", label: "Person" },
+  { key: "organization", label: "Organization" },
+  { key: "company", label: "Company" },
+  { key: "political_organization", label: "Political Organization" },
+  { key: "location", label: "Location" },
+  { key: "vessel", label: "Vessel" },
+  { key: "event", label: "Event" },
+  { key: "movement", label: "Movement" },
+  { key: "unknown", label: "Unknown" },
+];
+
+const activeNodeTypes = ref(nodeTypes.map((t) => t.key));
+
 const nodeColor = d3
     .scaleOrdinal()
     .domain([
@@ -100,94 +155,118 @@ const nodeColor = d3
 
 const linkColors = d3
     .scaleOrdinal()
-    .domain(["membership", "partnership", "ownership", "family_relationship", "missing"])
+    .domain([
+      "membership",
+      "partnership",
+      "ownership",
+      "family_relationship",
+      "missing",
+    ])
     .range(["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ccc"]);
 
-onMounted(async () => {
-  const resp = await fetch("/MC1.json");
-  const data = await resp.json();
+// --- Function Definitions (Moved Up to Fix ReferenceError) ---
 
-  data.nodes = data.nodes.map((n) => ({ ...n, id: String(n.id) }));
-  data.links = data.links.map((l) => ({
-    source: String(typeof l.source === "object" ? l.source.id : l.source),
-    target: String(typeof l.target === "object" ? l.target.id : l.target),
-    relationship: l.relationship || l.relation || l.type || "missing",
-  }));
-
-  dataRef.value = data;
-  updateGraph();
-});
-
-watch([activeSuspects, activeLinkTypes], updateGraph, { deep: true });
-
-onBeforeUnmount(() => {
-  if (simulationRef.value) simulationRef.value.stop();
-});
-
-// === Rebuild the graph whenever selections change ===
-function updateGraph() {
-  if (simulationRef.value) simulationRef.value.stop();
-  d3.select(svg.value).selectAll("*").remove();
-
-  if (!activeSuspects.value.length || !activeLinkTypes.value.length) {
-    const svgEl = d3
-        .select(svg.value)
-        .attr("viewBox", `0 0 900 600`)
-        .attr("width", "100%")
-        .attr("height", 600);
-
-    svgEl
-        .append("text")
-        .attr("x", 20)
-        .attr("y", 30)
-        .attr("fill", "#666")
-        .text("No filters selected — please check at least one suspect and link type.");
-    return;
+function drag(sim) {
+  function started(event) {
+    if (!event.active) sim.alphaTarget(0.3).restart();
+    event.subject.fx = event.subject.x;
+    event.subject.fy = event.subject.y;
   }
-
-  renderGraph();
+  function dragged(event) {
+    event.subject.fx = event.x;
+    event.subject.fy = event.y;
+  }
+  function ended(event) {
+    if (!event.active) sim.alphaTarget(0);
+    event.subject.fx = null;
+    event.subject.fy = null;
+  }
+  return d3.drag().on("start", started).on("drag", dragged).on("end", ended);
 }
 
-function renderGraph() {
-  const data = dataRef.value;
-  const suspects = new Set(activeSuspects.value.map(String));
-  const allowedTypes = new Set(activeLinkTypes.value);
+function getNeighborhood(data, suspectsSet, allowedTypes, depth = 1) {
+  const links = (data.links || []).map(l => ({
+    source: String(l.source?.id ?? l.source),
+    target: String(l.target?.id ?? l.target),
+    relationship: l.relationship ?? l.relation ?? l.type ?? "missing",
+  }));
 
-  const neighborSet = new Set();
+  const suspects = new Set([...suspectsSet].map(String));
 
-  // Filter links by both suspect and relationship type
-  const filteredLinks = data.links.filter((l) => {
-    if (
-        allowedTypes.has(l.relationship) &&
-        (suspects.has(l.source) || suspects.has(l.target))
-    ) {
-      neighborSet.add(l.source);
-      neighborSet.add(l.target);
-      return true;
+  // LEVEL 1: nodes directly connected to suspects
+  const level1 = new Set();
+  for (const l of links) {
+    if (!allowedTypes.has(l.relationship)) continue;
+    if (suspects.has(l.source) && !suspects.has(l.target)) level1.add(l.target);
+    else if (suspects.has(l.target) && !suspects.has(l.source)) level1.add(l.source);
+  }
+
+  const getFilteredData = (ids) => {
+    const nodeIds = new Set(ids);
+
+    // Links connecting any node within the current IDs set
+    const filteredLinks = links.filter(l => {
+      if (!allowedTypes.has(l.relationship)) return false;
+      if (!nodeIds.has(l.source) || !nodeIds.has(l.target)) return false;
+
+      // Specific links to keep for visualization aesthetics (suspects <-> level1, etc.)
+      const isSuspect = suspects.has(l.source) || suspects.has(l.target);
+      const isLevel1Connection = level1.has(l.source) && level1.has(l.target);
+
+      // Filter for depth 1 only keeps links directly involving a suspect (for simplicity)
+      if (depth === 1) return isSuspect;
+
+      // Depth 2 logic:
+      const isLevel1Level2 = (level1.has(l.source) && level2.has(l.target)) || (level1.has(l.target) && level2.has(l.source));
+
+      return isSuspect || isLevel1Level2 || isLevel1Connection;
+    });
+
+    const filteredNodes = (data.nodes || []).filter(n => nodeIds.has(String(n.id)));
+    return { filteredNodes, filteredLinks };
+  }
+
+  if (depth === 1) {
+    return getFilteredData([...suspects, ...level1]);
+  }
+
+  // LEVEL 2: nodes directly connected to level1 nodes
+  const level2 = new Set();
+  for (const l of links) {
+    if (!allowedTypes.has(l.relationship)) continue;
+    if (level1.has(l.source) && !suspects.has(l.target) && !level1.has(l.target)) {
+      level2.add(l.target);
+    } else if (level1.has(l.target) && !suspects.has(l.source) && !level1.has(l.source)) {
+      level2.add(l.source);
     }
-    return false;
-  });
+  }
 
-  const filteredNodes = data.nodes.filter((n) => neighborSet.has(n.id));
+  return getFilteredData([...suspects, ...level1, ...level2]);
+}
 
+function renderGraph(filteredNodes, filteredLinks, suspects) {
+  const width = 900;
+  const height = 600;
   const nodeById = new Map(filteredNodes.map((n) => [n.id, n]));
+
   const linksForSim = filteredLinks.map((l) => ({
     source: nodeById.get(l.source) || l.source,
     target: nodeById.get(l.target) || l.target,
     relationship: l.relationship || "missing",
   }));
 
-  const width = 900;
-  const height = 600;
   const svgEl = d3
       .select(svg.value)
       .attr("viewBox", [0, 0, width, height])
       .attr("width", "100%")
       .attr("height", height);
+
   const t = d3.select(tooltip.value);
 
-  // Arrows
-  const defs = svgEl.append("defs");
+  // 1. Create a main group to contain all dynamic elements
+  const mainGroup = svgEl.append("g").attr("class", "main-group");
+
+  const defs = svgEl.append("defs"); // Defs can stay on the main SVG
   defs
       .selectAll("marker")
       .data(["membership", "partnership", "ownership", "family_relationship", "missing"])
@@ -212,8 +291,8 @@ function renderGraph() {
 
   simulationRef.value = simulation;
 
-  // Links
-  const link = svgEl
+  // 2. Links attached to mainGroup
+  const link = mainGroup
       .append("g")
       .attr("stroke-opacity", 0.9)
       .selectAll("line")
@@ -223,67 +302,54 @@ function renderGraph() {
       .attr("stroke-width", 2)
       .attr("marker-end", (d) => `url(#arrow-${d.relationship})`);
 
-  // Nodes
-  const node = svgEl
+  // 3. Node Groups attached to mainGroup
+  const nodeGroup = mainGroup
       .append("g")
-      .selectAll("circle")
+      .attr("class", "nodes")
+      .selectAll("g")
       .data(filteredNodes)
-      .join("circle")
+      .join("g")
+      .call(drag(simulation));
+
+  // Add the circle element
+  nodeGroup.append("circle")
       .attr("r", (d) => (suspects.has(d.id) ? 10 : 6))
       .attr("fill", (d) => nodeColor(d.type || "unknown"))
       .attr("stroke", (d) => (suspects.has(d.id) ? "#E74C3C" : "#333"))
-      .attr("stroke-width", (d) => (suspects.has(d.id) ? 2.5 : 1))
-      .call(drag(simulation));
+      .attr("stroke-width", (d) => (suspects.has(d.id) ? 2.5 : 1));
 
-  // Tooltips
-  node
-      .on("mouseover", function (event, d) {
-        d3.select(this).attr("stroke-width", 3);
-        const [x, y] = d3.pointer(event, svg.value);
-        t.transition().duration(100).style("opacity", 0.95);
-        t.html(
-            `<strong>${d.id}</strong><br/>Type: ${d.type || "unknown"}<br/>Country: ${
-                d.country || "N/A"
-            }`
-        )
-            .style("left", `${x + 12}px`)
-            .style("top", `${y - 12}px`);
+  // Add the text label
+  nodeGroup.append("text")
+      .attr("text-anchor", "middle")
+      .attr("y", (d) => (suspects.has(d.id) ? 18 : 12))
+      .attr("font-size", (d) => (suspects.has(d.id) ? 11 : 9))
+      .attr("fill", "#333")
+      .style("pointer-events", "none")
+      .text((d) => d.name || d.id);
+
+  // Apply mouse/tooltip handlers to the circles
+  nodeGroup.select("circle")
+      .on("mouseover", (event, d) => {
+        t.transition().duration(200).style("opacity", 0.9);
+        t.html(`
+            <strong>Name:</strong> ${d.name || d.id}<br>
+            <strong>Type:</strong> ${d.type || 'unknown'}<br>
+            ${d.type === 'vessel' ? `<strong>IMO:</strong> ${d.IMO || 'N/A'}` : ''}
+          `)
+            .style("left", (event.clientX + 5) + "px")
+            .style("top", (event.clientY - 5) + "px");
       })
-      .on("mouseout", function () {
-        d3.select(this).attr("stroke-width", (d) => (suspects.has(d.id) ? 2.5 : 1));
-        t.transition().duration(100).style("opacity", 0);
+      .on("mousemove", (event, d) => {
+        t.style("left", (event.clientX + 5) + "px")
+            .style("top", (event.clientY - 5) + "px");
+      })
+      .on("mouseout", (d) => {
+        t.transition().duration(500).style("opacity", 0);
       });
 
-  link
-      .on("mouseover", function (event, d) {
-        d3.select(this).attr("stroke-width", 3);
-        const [x, y] = d3.pointer(event, svg.value);
-        t.transition().duration(100).style("opacity", 0.95);
-        t.html(
-            `<strong>Connection</strong><br/>Source: ${
-                d.source.id || d.source
-            }<br/>Target: ${d.target.id || d.target}<br/>Type: ${d.relationship}`
-        )
-            .style("left", `${x + 12}px`)
-            .style("top", `${y - 12}px`);
-      })
-      .on("mouseout", function () {
-        d3.select(this).attr("stroke-width", 2);
-        t.transition().duration(100).style("opacity", 0);
-      });
-
-  const labels = svgEl
-      .append("g")
-      .selectAll("text")
-      .data(filteredNodes.filter((n) => suspects.has(n.id)))
-      .join("text")
-      .text((d) => d.id)
-      .attr("font-size", 12)
-      .attr("fill", "#111")
-      .attr("dy", -12);
-
+  // 4. Zoom applies transform to the mainGroup
   const zoom = d3.zoom().scaleExtent([0.3, 4]).on("zoom", (event) => {
-    svgEl.selectAll("g").attr("transform", event.transform);
+    mainGroup.attr("transform", event.transform);
   });
   svgEl.call(zoom);
 
@@ -293,29 +359,86 @@ function renderGraph() {
         .attr("y1", (d) => d.source.y)
         .attr("x2", (d) => d.target.x)
         .attr("y2", (d) => d.target.y);
-    node.attr("cx", (d) => d.x).attr("cy", (d) => d.y);
-    labels.attr("x", (d) => d.x).attr("y", (d) => d.y);
+
+    nodeGroup.attr("transform", d => `translate(${d.x}, ${d.y})`);
   });
 }
 
-// Drag helpers
-function drag(sim) {
-  function started(event) {
-    if (!event.active) sim.alphaTarget(0.3).restart();
-    event.subject.fx = event.subject.x;
-    event.subject.fy = event.subject.y;
+function updateGraph() {
+  simulationRef.value?.stop();
+  d3.select(svg.value).selectAll("*").remove();
+
+  const data = dataRef.value;
+  if (!data) return;
+
+  const suspects = new Set(activeSuspects.value.map(String));
+  const allowedTypes = new Set(activeLinkTypes.value);
+  const depth = depthLevel.value;
+
+  // Get the nodes based on neighborhood and link type filtering
+  let { filteredNodes, filteredLinks } = getNeighborhood(data, suspects, allowedTypes, depth);
+
+  // REVISED NODE TYPE FILTERING LOGIC
+  const allowedNodeTypes = new Set(activeNodeTypes.value);
+
+  // 1. Filter nodes based on selected types, but always keep the suspect nodes
+  const finalNodes = filteredNodes.filter(n => {
+    // Rule: Keep the node if it is one of the suspects OR if its type is selected
+    return suspects.has(n.id) || allowedNodeTypes.has(n.type || 'unknown');
+  });
+
+  // Get the IDs of the final visible nodes
+  const finalNodeIds = new Set(finalNodes.map(n => n.id));
+
+  // 2. Filter links to only include those connected to the final visible nodes
+  const finalLinks = filteredLinks.filter(l =>
+      finalNodeIds.has(String(l.source?.id ?? l.source)) &&
+      finalNodeIds.has(String(l.target?.id ?? l.target))
+  );
+
+  // 3. Update the variables passed to renderGraph
+  filteredNodes = finalNodes;
+  filteredLinks = finalLinks;
+  // ------------------------------------
+
+  if (filteredNodes.length === 0) {
+    const svgEl = d3
+        .select(svg.value)
+        .attr("viewBox", `0 0 900 600`)
+        .attr("width", "100%")
+        .attr("height", 600);
+    svgEl
+        .append("text")
+        .attr("x", 20)
+        .attr("y", 30)
+        .attr("fill", "#666")
+        .text("No nodes to display for current filters.");
+    return;
   }
-  function dragged(event) {
-    event.subject.fx = event.x;
-    event.subject.fy = event.y;
-  }
-  function ended(event) {
-    if (!event.active) sim.alphaTarget(0);
-    event.subject.fx = null;
-    event.subject.fy = null;
-  }
-  return d3.drag().on("start", started).on("drag", dragged).on("end", ended);
+
+  renderGraph(filteredNodes, filteredLinks, suspects);
 }
+
+// --- End of Function Definitions ---
+
+onMounted(async () => {
+  const resp = await fetch("/MC1.json");
+  const data = await resp.json();
+
+  data.nodes = data.nodes.map((n) => ({ ...n, id: String(n.id) }));
+  data.links = data.links.map((l) => ({
+    source: String(typeof l.source === "object" ? l.source.id : l.source),
+    target: String(typeof l.target === "object" ? l.target.id : l.target),
+    relationship: l.relationship || l.relation || l.type || "missing",
+  }));
+
+  dataRef.value = data;
+  updateGraph();
+});
+
+watch([activeSuspects, activeLinkTypes, depthLevel, activeNodeTypes], updateGraph, { deep: true });
+onBeforeUnmount(() => simulationRef.value?.stop());
+
 </script>
 
 <style scoped>
@@ -357,25 +480,50 @@ function drag(sim) {
   margin-right: 6px;
 }
 
+.slider-control {
+  margin-top: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.slider-control input[type="range"] {
+  width: 100%;
+  accent-color: #3498db;
+}
+
+.slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.depth-value {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #333;
+  margin-top: 0.3rem;
+}
+
 .graph-container {
   flex: 1;
   position: relative;
 }
 
+.tooltip {
+  position: fixed; /* This is crucial for pageX/Y to work reliably */
+  text-align: left;
+  padding: 8px;
+  font: 12px sans-serif;
+  background: #333;
+  color: white;
+  border: 0px;
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 1000;
+}
+
 svg {
   background: #fafafa;
   border: 1px solid #ddd;
-}
-
-.tooltip {
-  position: absolute;
-  background: rgba(0, 0, 0, 0.85);
-  color: #fff;
-  padding: 6px 10px;
-  border-radius: 4px;
-  pointer-events: none;
-  font-size: 13px;
-  line-height: 1.3;
-  transition: opacity 0.15s ease;
 }
 </style>
