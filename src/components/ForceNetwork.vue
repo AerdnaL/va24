@@ -154,31 +154,6 @@ const nodeImageSources = {
   "unknown": "/icons/unknown.svg",
 };
 
-const nodeColor = d3
-    .scaleOrdinal()
-    .domain([
-      "person",
-      "organization",
-      "company",
-      "political_organization",
-      "location",
-      "vessel",
-      "event",
-      "movement",
-      "unknown",
-    ])
-    .range([
-      "#3498DB",
-      "#9B59B6",
-      "#1ABC9C",
-      "#E67E22",
-      "#2ECC71",
-      "#F1C40F",
-      "#E74C3C",
-      "#8E44AD",
-      "#95A5A6",
-    ]);
-
 const linkColors = d3
     .scaleOrdinal()
     .domain([
@@ -188,7 +163,7 @@ const linkColors = d3
       "family_relationship",
       "missing",
     ])
-    .range(["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ccc"]);
+    .range(["#1f77b4", "#2ca02c", "#FF8C00", "#9467bd", "#ccc"]);
 
 // --- Function Definitions ---
 

@@ -16,7 +16,7 @@
 
 <script setup>
 import * as d3 from "d3";
-import { onMounted, ref, defineEmits } from "vue";
+import {onMounted, ref, defineEmits} from "vue";
 
 // 🎯 1. DEFINE EMIT EVENT: Declare the custom event this component will send
 const emit = defineEmits(['entity-changed']);
@@ -36,18 +36,30 @@ const entities = [
   "8327",
 ];
 
-// Node types
-const allTypes = [
-  "person",
-  "organization",
-  "company",
-  "political_organization",
-  "location",
-  "vessel",
-  "event",
-  "movement",
-  "unknown",
+// --- RELATIONSHIP TYPES AND COLOR MAPPING (Consistent with Force Graph) ---
+const allLinkTypes = [
+  "membership",
+  "partnership",
+  "ownership",
+  "family_relationship",
+  "missing",
 ];
+
+// Map of key to display label
+const linkDisplayLabels = {
+  "membership": "Membership",
+  "partnership": "Partnership",
+  "ownership": "Ownership",
+  "family_relationship": "Family Relationship",
+  "missing": "Unknown / Other",
+}
+
+const linkColors = d3
+    .scaleOrdinal()
+    .domain(allLinkTypes)
+    .range(["#1f77b4", "#2ca02c", "#FF8C00", "#9467bd", "#ccc"]);
+// --- END OF LINK DEFINITIONS ---
+
 
 onMounted(async () => {
   try {
@@ -56,10 +68,12 @@ onMounted(async () => {
     const data = await response.json();
 
     // ✅ Normalize IDs to strings for nodes and links
-    data.nodes = data.nodes.map((n) => ({ ...n, id: String(n.id) }));
+    data.nodes = data.nodes.map((n) => ({...n, id: String(n.id)}));
     data.links = data.links.map((l) => ({
       source: String(typeof l.source === "object" ? l.source.id : l.source),
       target: String(typeof l.target === "object" ? l.target.id : l.target),
+      // 🎯 Ensure link data includes relationship for aggregation
+      relationship: l.relationship || l.relation || l.type || "missing",
     }));
 
     dataRef.value = data;
@@ -69,7 +83,6 @@ onMounted(async () => {
   }
 });
 
-// 🎯 2. NEW HANDLER FUNCTION: Emits the change before redrawing
 function handleEntityChange() {
   emit('entity-changed', selectedEntity.value);
   d3.select(chart.value).selectAll("*").remove();
@@ -81,55 +94,54 @@ function renderChord(entity) {
   if (!data) return;
   entity = String(entity);
 
-  const nodes = data.nodes || [];
   const links = data.links || [];
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
-  const countsByType = Object.fromEntries(allTypes.map((t) => [t, 0]));
+  // 🎯 DATA AGGREGATION: Count connections by relationship type
+  const countsByRelationship = Object.fromEntries(allLinkTypes.map((t) => [t, 0]));
   let connectionCount = 0;
 
   for (const link of links) {
     if (link.source === entity || link.target === entity) {
-      const otherId = link.source === entity ? link.target : link.source;
-      const node = nodeMap.get(otherId);
-      const type = node?.type ?? "unknown";
-      if (countsByType[type] !== undefined) countsByType[type]++;
-      else countsByType["unknown"]++;
+      const relationship = link.relationship ?? "missing";
+
+      if (countsByRelationship.hasOwnProperty(relationship)) {
+        countsByRelationship[relationship]++;
+      } else {
+        countsByRelationship["missing"]++;
+      }
       connectionCount++;
     }
   }
 
-  const filteredTypes = allTypes.filter((t) => countsByType[t] > 0);
-  const connections = filteredTypes.map((t) => countsByType[t]);
-  if (filteredTypes.length === 0) return;
+  // FILTER: Use relationship types that have connections
+  const filteredRelationships = allLinkTypes.filter((t) => countsByRelationship[t] > 0);
+  const connections = filteredRelationships.map((t) => countsByRelationship[t]);
+
+  if (filteredRelationships.length === 0) return;
 
   const matrix = [
     [0, ...connections],
-    ...filteredTypes.map((_, i) => {
-      const row = Array(filteredTypes.length + 1).fill(0);
+    ...filteredRelationships.map((_, i) => {
+      const row = Array(filteredRelationships.length + 1).fill(0);
       row[0] = connections[i];
       return row;
     }),
   ];
 
-  const labels = [entity, ...filteredTypes.map((t) => t.replace(/_/g, " "))];
+  // 🎯 NEW: Create an array of raw keys for coloring
+  const chordKeys = [entity, ...filteredRelationships];
 
+  // LABELS: Use relationship display names for the arcs (for text display)
+  const relationshipLabels = filteredRelationships.map((t) => linkDisplayLabels[t] || t.replace(/_/g, " "));
+  const labels = [entity, ...relationshipLabels];
+
+  // COLOR SCALE FIX: Use the consistent link color scale with raw keys as domain
   const colors = d3
       .scaleOrdinal()
-      .domain(labels)
-      .range([
-        "#E74C3C",
-        "#F1C40F",
-        "#3498DB",
-        "#2ECC71",
-        "#9B59B6",
-        "#1ABC9C",
-        "#E67E22",
-        "#8E44AD",
-        "#95A5A6",
-        "#34495E",
-      ]);
+      .domain(allLinkTypes)
+      .range(linkColors.range());
 
+  // --- VISUALIZATION SETUP (Width, Height, Radius) ---
   const width = 700;
   const height = 500;
   const radius = Math.min(width, height) / 2 - 40;
@@ -156,14 +168,22 @@ function renderChord(entity) {
 
   const t = d3.select(tooltip.value);
 
-  // === ARCS ===
+  // === ARCS (Colored by Relationship Type) ===
   svg
       .append("g")
       .selectAll("path")
       .data(chord.groups)
       .join("path")
-      .attr("fill", (d) => colors(labels[d.index]))
-      .attr("stroke", (d) => d3.rgb(colors(labels[d.index])).darker())
+      .attr("fill", (d, i) => {
+        // 🎯 FIX: Index 0 is the central entity, use a consistent color
+        if (i === 0) return "#E74C3C";
+        // Use the raw key to get the consistent color
+        return colors(chordKeys[i]);
+      })
+      .attr("stroke", (d, i) => {
+        if (i === 0) return d3.rgb("#E74C3C").darker();
+        return d3.rgb(colors(chordKeys[i])).darker();
+      })
       .attr("d", arc)
       .on("mouseover", function (event, d) {
         const [x, y] = d3.pointer(event, chart.value);
@@ -178,7 +198,7 @@ function renderChord(entity) {
         t.transition().duration(200).style("opacity", 0);
       });
 
-// === LABELS ===
+// === LABELS (Relationship Labels) ===
   svg
       .append("g")
       .selectAll("text")
@@ -198,7 +218,6 @@ function renderChord(entity) {
       .style("fill", "#222")
       .style("cursor", "default")
       .on("mouseover", function (event, d) {
-        // same pointer logic — chart.value is container div ref
         const [x, y] = d3.pointer(event, chart.value);
         d3.select(this).style("font-weight", "700");
         t.transition().duration(200).style("opacity", 0.95);
@@ -211,7 +230,7 @@ function renderChord(entity) {
         t.transition().duration(200).style("opacity", 0);
       });
 
-// === RIBBONS ===
+// === RIBBONS (Colored by Relationship Type) ===
   svg
       .append("g")
       .attr("fill-opacity", 0.75)
@@ -219,8 +238,11 @@ function renderChord(entity) {
       .data(chord)
       .join("path")
       .attr("d", ribbon)
-      .attr("fill", (d) => colors(labels[d.target.index]))
-      .attr("stroke", (d) => d3.rgb(colors(labels[d.target.index])).darker())
+      .attr("fill", (d) => {
+        // 🎯 FIX: Use the raw key (chordKeys) for ribbon coloring
+        return colors(chordKeys[d.target.index]);
+      })
+      .attr("stroke", (d) => d3.rgb(colors(chordKeys[d.target.index])).darker())
       .on("mouseover", function (event, d) {
         const [x, y] = d3.pointer(event, chart.value);
         d3.select(this).attr("fill-opacity", 1);
