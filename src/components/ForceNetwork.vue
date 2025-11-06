@@ -347,6 +347,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
         t.html(`
             <strong>Name:</strong> ${d.name || d.id}<br>
             <strong>Type:</strong> ${d.type || 'unknown'}<br>
+            <strong>Country:</strong> ${d.country || 'N/A'}<br>
             ${d.type === 'vessel' ? `<strong>IMO:</strong> ${d.IMO || 'N/A'}` : ''}
           `)
             .style("left", (event.clientX + 5) + "px")
