@@ -89,7 +89,15 @@
 
 <script setup>
 import * as d3 from "d3";
-import { ref, onMounted, watch, onBeforeUnmount } from "vue";
+import { ref, onMounted, watch, onBeforeUnmount, defineProps } from "vue";
+
+// 🎯 1. ACCEPT PROP FROM PARENT
+const props = defineProps({
+  primaryEntityId: {
+    type: String,
+    default: null,
+  },
+});
 
 const svg = ref(null);
 const tooltip = ref(null);
@@ -106,8 +114,10 @@ const suspectEntities = [
 const ICON_SIZE_DEFAULT = 24;
 const ICON_SIZE_SUSPECT = 36;
 
-const activeSuspects = ref([...suspectEntities]);
-const depthLevel = ref(1); // ✅ only 1 or 2
+// 🎯 INITIAL STATE: Set by prop value on load
+const activeSuspects = ref([]);
+// 🎯 INITIAL STATE: Set to 2 for deep neighborhood on initial load
+const depthLevel = ref(2);
 
 const linkTypes = [
   { key: "membership", label: "Membership" },
@@ -132,7 +142,6 @@ const nodeTypes = [
 
 const activeNodeTypes = ref(nodeTypes.map((t) => t.key));
 
-// FIX: Using object literal for easy template access
 const nodeImageSources = {
   "person": "/icons/person.svg",
   "organization": "/icons/organization.svg",
@@ -181,7 +190,7 @@ const linkColors = d3
     ])
     .range(["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ccc"]);
 
-// --- Function Definitions (Order is Crucial) ---
+// --- Function Definitions ---
 
 function drag(sim) {
   function started(event) {
@@ -272,7 +281,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .select(svg.value)
       .attr("viewBox", [0, 0, width, height])
       .attr("width", "100%")
-      .attr("height", height);
+      .attr("height", "100%"); // FIX: Height 100%
 
   const t = d3.select(tooltip.value);
 
@@ -309,10 +318,9 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .join("g")
       .call(drag(simulation));
 
-  // 4. Draw the <image> element for custom SVG icons
+  // Draw the <image> element for custom SVG icons
   const nodeImages = nodeGroup.append("image")
       .attr("href", (d) => {
-        // Correct path: remove the 'public' prefix to make it root-relative
         const rawPath = nodeImageSources[d.type] || nodeImageSources['unknown'];
         return rawPath ? rawPath.replace('public', '') : '/icons/unknown.svg';
       })
@@ -324,7 +332,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
   // Optional: Add a subtle circular stroke around suspects for emphasis
   if (nodeGroup.size() > 0) {
     nodeGroup.select(function(d) { return suspects.has(d.id) ? this : null; })
-        .insert("circle", "image") // Insert circle behind the image
+        .insert("circle", "image")
         .attr("r", 14)
         .attr("fill", "transparent")
         .attr("stroke", "#E74C3C")
@@ -340,7 +348,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .style("pointer-events", "none")
       .text((d) => d.name || d.id);
 
-  // 🎯 FIX: Apply mouse/tooltip handlers to the nodeImages selection
+  // Apply mouse/tooltip handlers to the nodeImages selection
   nodeImages
       .on("mouseover", (event, d) => {
         t.transition().duration(200).style("opacity", 0.9);
@@ -424,6 +432,28 @@ function updateGraph() {
   renderGraph(filteredNodes, filteredLinks, suspects);
 }
 
+// 🎯 INITIALIZATION LOGIC: Handles initial load and prop changes
+function initializeGraphState(id) {
+  // 1. Set the initial state based on the selected entity
+  if (id) {
+    activeSuspects.value = [id];
+    depthLevel.value = 2; // Always show level 2 connections when controlled by chord
+  }
+  // 2. Only run updateGraph if data is ready
+  if (dataRef.value) {
+    updateGraph();
+  }
+}
+
+// 🎯 WATCHER: Monitor the prop from the parent
+watch(() => props.primaryEntityId, (newId) => {
+  // If the ID is the same, do nothing (prevents unnecessary redraws)
+  if (newId && activeSuspects.value[0] === newId) return;
+
+  // Trigger the state update and redraw
+  initializeGraphState(newId);
+}, { immediate: true }); // immediate: true ensures it runs once on component creation
+
 onMounted(async () => {
   const resp = await fetch("/MC1.json");
   const data = await resp.json();
@@ -436,7 +466,9 @@ onMounted(async () => {
   }));
 
   dataRef.value = data;
-  updateGraph();
+
+  // Call initialize logic with the prop's initial value
+  initializeGraphState(props.primaryEntityId);
 });
 
 watch([activeSuspects, activeLinkTypes, depthLevel, activeNodeTypes], updateGraph, { deep: true });
@@ -475,13 +507,29 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   font-size: 0.9rem;
 }
 
+/* FIX: Redefining color-box to work with the image legend */
 .color-box {
   width: 12px;
   height: 12px;
   display: inline-block;
   border-radius: 2px;
   margin-right: 6px;
-  background-color: transparent !important;
+  /* background-color: transparent !important; */ /* No need to overwrite */
+}
+
+/* NEW: Styling for Icon Legend */
+.icon-box-legend {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+}
+
+.legend-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .slider-control {
@@ -511,11 +559,11 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 .graph-container {
   flex: 1;
   position: relative;
-  min-height: 100%;
+  min-height: 100%; /* FIX: Ensure graph container stretches */
 }
 
 .tooltip {
-  position: fixed; /* This is crucial for pageX/Y to work reliably */
+  position: fixed;
   text-align: left;
   padding: 8px;
   font: 12px sans-serif;
@@ -527,23 +575,10 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   z-index: 1000;
 }
 
-.icon-box-legend {
-  width: 18px; /* Slightly larger container to hold the icon */
-  height: 18px;
-  display: inline-flex; /* Use flex to easily center the image */
-  align-items: center;
-  justify-content: center;
-  margin-right: 6px;
-}
-
-.legend-icon {
-  width: 14px; /* Icon size */
-  height: 14px;
-}
-
 svg {
   background: #fafafa;
   border: 1px solid #ddd;
-  height: 100%;
+  width: 100%;
+  height: 100%; /* FIX: SVG must take 100% of parent height */
 }
 </style>

@@ -3,7 +3,7 @@
     <!-- Dropdown selector -->
     <div class="controls">
       <label for="entity-select">Select entity:</label>
-      <select id="entity-select" v-model="selectedEntity" @change="updateChord">
+      <select id="entity-select" v-model="selectedEntity" @change="handleEntityChange">
         <option v-for="ent in entities" :key="ent" :value="ent">{{ ent }}</option>
       </select>
     </div>
@@ -16,11 +16,16 @@
 
 <script setup>
 import * as d3 from "d3";
-import { onMounted, ref } from "vue";
+import { onMounted, ref, defineEmits } from "vue";
+
+// 🎯 1. DEFINE EMIT EVENT: Declare the custom event this component will send
+const emit = defineEmits(['entity-changed']);
 
 const chart = ref(null);
 const tooltip = ref(null);
 const dataRef = ref(null);
+
+// Initialize with the default entity ID expected by App.vue
 const selectedEntity = ref("Mar de la Vida OJSC");
 
 // Entities of interest
@@ -64,7 +69,9 @@ onMounted(async () => {
   }
 });
 
-function updateChord() {
+// 🎯 2. NEW HANDLER FUNCTION: Emits the change before redrawing
+function handleEntityChange() {
+  emit('entity-changed', selectedEntity.value);
   d3.select(chart.value).selectAll("*").remove();
   renderChord(selectedEntity.value);
 }

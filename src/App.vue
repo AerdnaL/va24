@@ -3,12 +3,16 @@
     <b-container class="d-flex justify-content-center mt-5">
       <b-row>
         <b-col>
-          <h1>Titolo del Progetto</h1>
+          <h1>Project Visualization Dashboard</h1>
         </b-col>
       </b-row>
     </b-container>
-    <ChordDiagram></ChordDiagram>
-    <ForceNetwork></ForceNetwork>
+
+    <!-- ChordDiagram publishes the change event -->
+    <ChordDiagram @entity-changed="updatePrimaryEntity"></ChordDiagram>
+
+    <!-- ForceNetwork subscribes to the shared state -->
+    <ForceNetwork :primary-entity-id="primaryEntity"></ForceNetwork>
   </div>
 </template>
 
@@ -21,19 +25,18 @@ export default {
   components: {ChordDiagram, ForceNetwork},
   data(){
     return {
-      data: null,
+      // 🎯 1. SHARED STATE: Initial entity for both components
+      primaryEntity: "Mar de la Vida OJSC",
+      // data: null, // Keep if you load data here, otherwise remove
     };
   },
-/*  mounted() {
-    fetch('/MC3.json')
-        .then(response => response.json())
-        .then(data => {
-          this.data = data;
-        })
-        .catch(error => {
-          console.error('Error fetching JSON:', error);
-        });
-  },*/
+  methods: {
+    // 🎯 2. EVENT HANDLER: Updates the shared state when ChordDiagram emits an event
+    updatePrimaryEntity(newEntityId) {
+      console.log(`App.vue: Primary entity changed to: ${newEntityId}`);
+      this.primaryEntity = newEntityId;
+    }
+  }
 }
 </script>
 
