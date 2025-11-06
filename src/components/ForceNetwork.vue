@@ -510,6 +510,7 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 .graph-container {
   flex: 1;
   position: relative;
+  min-height: 100%;
 }
 
 .tooltip {
@@ -542,5 +543,6 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 svg {
   background: #fafafa;
   border: 1px solid #ddd;
+  height: 100%;
 }
 </style>
