@@ -91,12 +91,16 @@
 import * as d3 from "d3";
 import { ref, onMounted, watch, onBeforeUnmount, defineProps } from "vue";
 
-// 🎯 1. ACCEPT PROP FROM PARENT
 const props = defineProps({
   primaryEntityId: {
     type: String,
-    default: null,
+    required: true,
   },
+  // 🎯 NEW PROP: Filter key received from Chord Diagram
+  linkFilterKey: {
+    type: [String, null],
+    default: null,
+  }
 });
 
 const svg = ref(null);
@@ -114,9 +118,7 @@ const suspectEntities = [
 const ICON_SIZE_DEFAULT = 24;
 const ICON_SIZE_SUSPECT = 36;
 
-// 🎯 INITIAL STATE: Set by prop value on load
-const activeSuspects = ref([]);
-// 🎯 INITIAL STATE: Set to 2 for deep neighborhood on initial load
+const activeSuspects = ref([props.primaryEntityId]);
 const depthLevel = ref(2);
 
 const linkTypes = [
@@ -153,6 +155,31 @@ const nodeImageSources = {
   "movement": "/icons/movement.svg",
   "unknown": "/icons/unknown.svg",
 };
+
+const nodeColor = d3
+    .scaleOrdinal()
+    .domain([
+      "person",
+      "organization",
+      "company",
+      "political_organization",
+      "location",
+      "vessel",
+      "event",
+      "movement",
+      "unknown",
+    ])
+    .range([
+      "#3498DB",
+      "#9B59B6",
+      "#1ABC9C",
+      "#E67E22",
+      "#2ECC71",
+      "#F1C40F",
+      "#E74C3C",
+      "#8E44AD",
+      "#95A5A6",
+    ]);
 
 const linkColors = d3
     .scaleOrdinal()
@@ -241,6 +268,7 @@ function getNeighborhood(data, suspectsSet, allowedTypes, depth = 1) {
   return getFilteredData([...suspects, ...level1, ...level2]);
 }
 
+
 function renderGraph(filteredNodes, filteredLinks, suspects) {
   const width = 900;
   const height = 600;
@@ -256,14 +284,14 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .select(svg.value)
       .attr("viewBox", [0, 0, width, height])
       .attr("width", "100%")
-      .attr("height", "100%"); // FIX: Height 100%
+      .attr("height", "100%");
 
   const t = d3.select(tooltip.value);
 
   const mainGroup = svgEl.append("g").attr("class", "main-group");
 
   const defs = svgEl.append("defs");
-  // Markers code removed for brevity
+  // Defs code removed for brevity
 
   const simulation = d3
       .forceSimulation(filteredNodes)
@@ -307,7 +335,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
   // Optional: Add a subtle circular stroke around suspects for emphasis
   if (nodeGroup.size() > 0) {
     nodeGroup.select(function(d) { return suspects.has(d.id) ? this : null; })
-        .insert("circle", "image")
+        .insert("circle", "image") // Insert circle behind the image
         .attr("r", 14)
         .attr("fill", "transparent")
         .attr("stroke", "#E74C3C")
@@ -360,6 +388,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
   });
 }
 
+
 function updateGraph() {
   simulationRef.value?.stop();
   d3.select(svg.value).selectAll("*").remove();
@@ -407,27 +436,27 @@ function updateGraph() {
   renderGraph(filteredNodes, filteredLinks, suspects);
 }
 
-// 🎯 INITIALIZATION LOGIC: Handles initial load and prop changes
-function initializeGraphState(id) {
-  // 1. Set the initial state based on the selected entity
-  if (id) {
-    activeSuspects.value = [id];
-    depthLevel.value = 2; // Always show level 2 connections when controlled by chord
-  }
-  // 2. Only run updateGraph if data is ready
-  if (dataRef.value) {
-    updateGraph();
-  }
-}
-
-// 🎯 WATCHER: Monitor the prop from the parent
+// 3. WATCHER: When the primary entity prop changes (from dropdown)
 watch(() => props.primaryEntityId, (newId) => {
-  // If the ID is the same, do nothing (prevents unnecessary redraws)
-  if (newId && activeSuspects.value[0] === newId) return;
+  activeSuspects.value = [newId];
+  depthLevel.value = 2;
+  // The linkFilterKey watcher will handle the link filter state if it's set.
+  updateGraph();
+}, { immediate: false });
 
-  // Trigger the state update and redraw
-  initializeGraphState(newId);
-}, { immediate: true }); // immediate: true ensures it runs once on component creation
+// 🎯 NEW WATCHER: When the link filter prop changes (from arc click)
+watch(() => props.linkFilterKey, (newKey) => {
+  if (newKey) {
+    // Chord click: Override manual filter and set to only the clicked key
+    activeLinkTypes.value = [newKey];
+  } else {
+    // Chord reset (null): Reset the filter to allow all link types
+    activeLinkTypes.value = linkTypes.map(t => t.key);
+  }
+  // Redraw the graph with the new link filters applied
+  updateGraph();
+}, { immediate: false });
+
 
 onMounted(async () => {
   const resp = await fetch("/MC1.json");
@@ -441,11 +470,10 @@ onMounted(async () => {
   }));
 
   dataRef.value = data;
-
-  // Call initialize logic with the prop's initial value
-  initializeGraphState(props.primaryEntityId);
+  updateGraph();
 });
 
+// The main watch handles user interactions with the sidebar controls
 watch([activeSuspects, activeLinkTypes, depthLevel, activeNodeTypes], updateGraph, { deep: true });
 onBeforeUnmount(() => simulationRef.value?.stop());
 
@@ -456,6 +484,7 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   display: flex;
   align-items: stretch;
   width: 100%;
+  min-height: 100vh;
 }
 
 .controls {
@@ -482,29 +511,13 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   font-size: 0.9rem;
 }
 
-/* FIX: Redefining color-box to work with the image legend */
 .color-box {
   width: 12px;
   height: 12px;
   display: inline-block;
   border-radius: 2px;
   margin-right: 6px;
-  /* background-color: transparent !important; */ /* No need to overwrite */
-}
-
-/* NEW: Styling for Icon Legend */
-.icon-box-legend {
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 6px;
-}
-
-.legend-icon {
-  width: 14px;
-  height: 14px;
+  background-color: transparent !important;
 }
 
 .slider-control {
@@ -534,11 +547,11 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 .graph-container {
   flex: 1;
   position: relative;
-  min-height: 100%; /* FIX: Ensure graph container stretches */
+  min-height: 100%;
 }
 
 .tooltip {
-  position: fixed;
+  position: fixed; /* This is crucial for pageX/Y to work reliably */
   text-align: left;
   padding: 8px;
   font: 12px sans-serif;
@@ -550,10 +563,24 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   z-index: 1000;
 }
 
+.icon-box-legend {
+  width: 18px; /* Slightly larger container to hold the icon */
+  height: 18px;
+  display: inline-flex; /* Use flex to easily center the image */
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+}
+
+.legend-icon {
+  width: 14px; /* Icon size */
+  height: 14px;
+}
+
 svg {
   background: #fafafa;
   border: 1px solid #ddd;
   width: 100%;
-  height: 100%; /* FIX: SVG must take 100% of parent height */
+  height: 100%;
 }
 </style>

@@ -8,11 +8,12 @@
       </b-row>
     </b-container>
 
-    <!-- ChordDiagram publishes the change event -->
-    <ChordDiagram @entity-changed="updatePrimaryEntity"></ChordDiagram>
-
-    <!-- ForceNetwork subscribes to the shared state -->
-    <ForceNetwork :primary-entity-id="primaryEntity"></ForceNetwork>
+    <ChordDiagram
+        @entity-changed="updatePrimaryEntity"
+        @link-filter-changed="updateRelationshipFilter" />
+    <ForceNetwork
+        :primary-entity-id="primaryEntity"
+        :link-filter-key="activeRelationshipFilter" />
   </div>
 </template>
 
@@ -27,6 +28,7 @@ export default {
     return {
       // 🎯 1. SHARED STATE: Initial entity for both components
       primaryEntity: "Mar de la Vida OJSC",
+      activeRelationshipFilter: null,
       // data: null, // Keep if you load data here, otherwise remove
     };
   },
@@ -35,6 +37,9 @@ export default {
     updatePrimaryEntity(newEntityId) {
       console.log(`App.vue: Primary entity changed to: ${newEntityId}`);
       this.primaryEntity = newEntityId;
+    },
+    updateRelationshipFilter(newKey) {
+      this.activeRelationshipFilter = newKey; // This updates the prop passed to ForceNetwork
     }
   }
 }
