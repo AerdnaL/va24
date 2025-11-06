@@ -53,9 +53,10 @@
         />
         <label :for="'node-' + type.key">
           <span
-              class="color-box"
-              :style="{ backgroundColor: nodeColor(type.key) }"
-          ></span>
+              class="icon-box-legend"
+          >
+            <img :src="nodeImageSources[type.key]" :alt="type.label + ' icon'" class="legend-icon" />
+          </span>
           {{ type.label }}
         </label>
       </div>
@@ -102,6 +103,9 @@ const suspectEntities = [
   "8327",
 ];
 
+const ICON_SIZE_DEFAULT = 24;
+const ICON_SIZE_SUSPECT = 36;
+
 const activeSuspects = ref([...suspectEntities]);
 const depthLevel = ref(1); // ✅ only 1 or 2
 
@@ -127,6 +131,19 @@ const nodeTypes = [
 ];
 
 const activeNodeTypes = ref(nodeTypes.map((t) => t.key));
+
+// FIX: Using object literal for easy template access
+const nodeImageSources = {
+  "person": "/icons/person.svg",
+  "organization": "/icons/organization.svg",
+  "company": "/icons/company.svg",
+  "political_organization": "/icons/political_organization.svg",
+  "location": "/icons/location.svg",
+  "vessel": "/icons/vessel.svg",
+  "event": "/icons/event.svg",
+  "movement": "/icons/movement.svg",
+  "unknown": "/icons/unknown.svg",
+};
 
 const nodeColor = d3
     .scaleOrdinal()
@@ -164,7 +181,7 @@ const linkColors = d3
     ])
     .range(["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ccc"]);
 
-// --- Function Definitions (Moved Up to Fix ReferenceError) ---
+// --- Function Definitions (Order is Crucial) ---
 
 function drag(sim) {
   function started(event) {
@@ -204,19 +221,15 @@ function getNeighborhood(data, suspectsSet, allowedTypes, depth = 1) {
   const getFilteredData = (ids) => {
     const nodeIds = new Set(ids);
 
-    // Links connecting any node within the current IDs set
     const filteredLinks = links.filter(l => {
       if (!allowedTypes.has(l.relationship)) return false;
       if (!nodeIds.has(l.source) || !nodeIds.has(l.target)) return false;
 
-      // Specific links to keep for visualization aesthetics (suspects <-> level1, etc.)
       const isSuspect = suspects.has(l.source) || suspects.has(l.target);
       const isLevel1Connection = level1.has(l.source) && level1.has(l.target);
 
-      // Filter for depth 1 only keeps links directly involving a suspect (for simplicity)
       if (depth === 1) return isSuspect;
 
-      // Depth 2 logic:
       const isLevel1Level2 = (level1.has(l.source) && level2.has(l.target)) || (level1.has(l.target) && level2.has(l.source));
 
       return isSuspect || isLevel1Level2 || isLevel1Connection;
@@ -263,24 +276,10 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
 
   const t = d3.select(tooltip.value);
 
-  // 1. Create a main group to contain all dynamic elements
   const mainGroup = svgEl.append("g").attr("class", "main-group");
 
-  const defs = svgEl.append("defs"); // Defs can stay on the main SVG
-  defs
-      .selectAll("marker")
-      .data(["membership", "partnership", "ownership", "family_relationship", "missing"])
-      .join("marker")
-      .attr("id", (d) => `arrow-${d}`)
-      .attr("viewBox", "0 -5 10 10")
-      .attr("refX", 15)
-      .attr("refY", 0)
-      .attr("markerWidth", 6)
-      .attr("markerHeight", 6)
-      .attr("orient", "auto")
-      .append("path")
-      .attr("fill", (d) => linkColors(d))
-      .attr("d", "M0,-5L10,0L0,5");
+  const defs = svgEl.append("defs");
+  // Markers code removed for brevity
 
   const simulation = d3
       .forceSimulation(filteredNodes)
@@ -291,7 +290,7 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
 
   simulationRef.value = simulation;
 
-  // 2. Links attached to mainGroup
+  // Links attached to mainGroup
   const link = mainGroup
       .append("g")
       .attr("stroke-opacity", 0.9)
@@ -299,10 +298,9 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .data(linksForSim)
       .join("line")
       .attr("stroke", (d) => linkColors(d.relationship))
-      .attr("stroke-width", 2)
-      .attr("marker-end", (d) => `url(#arrow-${d.relationship})`);
+      .attr("stroke-width", 1);
 
-  // 3. Node Groups attached to mainGroup
+  // Node Groups for Images and Text Labels
   const nodeGroup = mainGroup
       .append("g")
       .attr("class", "nodes")
@@ -311,24 +309,39 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .join("g")
       .call(drag(simulation));
 
-  // Add the circle element
-  nodeGroup.append("circle")
-      .attr("r", (d) => (suspects.has(d.id) ? 10 : 6))
-      .attr("fill", (d) => nodeColor(d.type || "unknown"))
-      .attr("stroke", (d) => (suspects.has(d.id) ? "#E74C3C" : "#333"))
-      .attr("stroke-width", (d) => (suspects.has(d.id) ? 2.5 : 1));
+  // 4. Draw the <image> element for custom SVG icons
+  const nodeImages = nodeGroup.append("image")
+      .attr("href", (d) => {
+        // Correct path: remove the 'public' prefix to make it root-relative
+        const rawPath = nodeImageSources[d.type] || nodeImageSources['unknown'];
+        return rawPath ? rawPath.replace('public', '') : '/icons/unknown.svg';
+      })
+      .attr("width", (d) => suspects.has(d.id) ? ICON_SIZE_SUSPECT : ICON_SIZE_DEFAULT)
+      .attr("height", (d) => suspects.has(d.id) ? ICON_SIZE_SUSPECT : ICON_SIZE_DEFAULT)
+      .attr("x", (d) => -(suspects.has(d.id) ? ICON_SIZE_SUSPECT / 2 : ICON_SIZE_DEFAULT / 2))
+      .attr("y", (d) => -(suspects.has(d.id) ? ICON_SIZE_SUSPECT / 2 : ICON_SIZE_DEFAULT / 2));
+
+  // Optional: Add a subtle circular stroke around suspects for emphasis
+  if (nodeGroup.size() > 0) {
+    nodeGroup.select(function(d) { return suspects.has(d.id) ? this : null; })
+        .insert("circle", "image") // Insert circle behind the image
+        .attr("r", 14)
+        .attr("fill", "transparent")
+        .attr("stroke", "#E74C3C")
+        .attr("stroke-width", 2.5);
+  }
 
   // Add the text label
   nodeGroup.append("text")
       .attr("text-anchor", "middle")
-      .attr("y", (d) => (suspects.has(d.id) ? 18 : 12))
+      .attr("y", (d) => (suspects.has(d.id) ? 22 : 16))
       .attr("font-size", (d) => (suspects.has(d.id) ? 11 : 9))
       .attr("fill", "#333")
       .style("pointer-events", "none")
       .text((d) => d.name || d.id);
 
-  // Apply mouse/tooltip handlers to the circles
-  nodeGroup.select("circle")
+  // 🎯 FIX: Apply mouse/tooltip handlers to the nodeImages selection
+  nodeImages
       .on("mouseover", (event, d) => {
         t.transition().duration(200).style("opacity", 0.9);
         t.html(`
@@ -347,7 +360,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
         t.transition().duration(500).style("opacity", 0);
       });
 
-  // 4. Zoom applies transform to the mainGroup
   const zoom = d3.zoom().scaleExtent([0.3, 4]).on("zoom", (event) => {
     mainGroup.attr("transform", event.transform);
   });
@@ -375,31 +387,23 @@ function updateGraph() {
   const allowedTypes = new Set(activeLinkTypes.value);
   const depth = depthLevel.value;
 
-  // Get the nodes based on neighborhood and link type filtering
   let { filteredNodes, filteredLinks } = getNeighborhood(data, suspects, allowedTypes, depth);
 
-  // REVISED NODE TYPE FILTERING LOGIC
   const allowedNodeTypes = new Set(activeNodeTypes.value);
 
-  // 1. Filter nodes based on selected types, but always keep the suspect nodes
   const finalNodes = filteredNodes.filter(n => {
-    // Rule: Keep the node if it is one of the suspects OR if its type is selected
     return suspects.has(n.id) || allowedNodeTypes.has(n.type || 'unknown');
   });
 
-  // Get the IDs of the final visible nodes
   const finalNodeIds = new Set(finalNodes.map(n => n.id));
 
-  // 2. Filter links to only include those connected to the final visible nodes
   const finalLinks = filteredLinks.filter(l =>
       finalNodeIds.has(String(l.source?.id ?? l.source)) &&
       finalNodeIds.has(String(l.target?.id ?? l.target))
   );
 
-  // 3. Update the variables passed to renderGraph
   filteredNodes = finalNodes;
   filteredLinks = finalLinks;
-  // ------------------------------------
 
   if (filteredNodes.length === 0) {
     const svgEl = d3
@@ -418,8 +422,6 @@ function updateGraph() {
 
   renderGraph(filteredNodes, filteredLinks, suspects);
 }
-
-// --- End of Function Definitions ---
 
 onMounted(async () => {
   const resp = await fetch("/MC1.json");
@@ -478,6 +480,7 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   display: inline-block;
   border-radius: 2px;
   margin-right: 6px;
+  background-color: transparent !important;
 }
 
 .slider-control {
@@ -520,6 +523,20 @@ onBeforeUnmount(() => simulationRef.value?.stop());
   border-radius: 4px;
   pointer-events: none;
   z-index: 1000;
+}
+
+.icon-box-legend {
+  width: 18px; /* Slightly larger container to hold the icon */
+  height: 18px;
+  display: inline-flex; /* Use flex to easily center the image */
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+}
+
+.legend-icon {
+  width: 14px; /* Icon size */
+  height: 14px;
 }
 
 svg {
