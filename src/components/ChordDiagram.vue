@@ -1,14 +1,11 @@
 <template>
   <div class="chord-container">
-    <!-- Dropdown selector -->
     <div class="controls">
       <label for="entity-select">Select entity:</label>
       <select id="entity-select" v-model="selectedEntity" @change="handleEntityChange">
         <option v-for="ent in entities" :key="ent" :value="ent">{{ ent }}</option>
       </select>
     </div>
-
-    <!-- Chord diagram -->
     <div ref="chart" class="chord-chart"></div>
     <div ref="tooltip" class="tooltip" style="opacity: 0"></div>
   </div>
@@ -18,7 +15,6 @@
 import * as d3 from "d3";
 import { onMounted, ref, defineEmits } from "vue";
 
-// 1. Define all emits
 const emit = defineEmits(['entity-changed', 'link-filter-changed']);
 
 const chart = ref(null);
@@ -27,7 +23,6 @@ const dataRef = ref(null);
 
 const selectedEntity = ref("Mar de la Vida OJSC");
 
-// Entities of interest
 const entities = [
   "Mar de la Vida OJSC",
   "979893388",
@@ -35,7 +30,6 @@ const entities = [
   "8327",
 ];
 
-// --- RELATIONSHIP TYPES AND COLOR MAPPING (Consistent with Force Graph) ---
 const allLinkTypes = [
   "membership",
   "partnership",
@@ -57,7 +51,7 @@ const linkColors = d3
     .domain(allLinkTypes)
     .range(["#1f77b4", "#2ca02c", "#FF8C00", "#9467bd", "#ccc"]);
 
-const CENTRAL_ENTITY_COLOR = "#E74C3C"; // Strong Red for Suspect Highlight
+const CENTRAL_ENTITY_COLOR = "#E74C3C";
 
 onMounted(async () => {
   try {
@@ -65,6 +59,12 @@ onMounted(async () => {
     if (!response.ok) throw new Error("Failed to load MC1.json");
     const data = await response.json();
 
+    const allNodeTypes = [
+      "person", "organization", "company", "political_organization",
+      "location", "vessel", "event", "movement", "unknown"
+    ];
+
+    data.allNodeTypes = allNodeTypes;
     data.nodes = data.nodes.map((n) => ({...n, id: String(n.id)}));
     data.links = data.links.map((l) => ({
       source: String(typeof l.source === "object" ? l.source.id : l.source),
@@ -81,7 +81,6 @@ onMounted(async () => {
 
 function handleEntityChange() {
   emit('entity-changed', selectedEntity.value);
-  // Reset external filter on entity change
   emit('link-filter-changed', null);
   updateChord();
 }
@@ -97,20 +96,35 @@ function renderChord(entity, activeKey = null) {
   entity = String(entity);
 
   const links = data.links || [];
+  const nodes = data.nodes || [];
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
 
-  // CORE CHANGE: AGGREGATE ALL links connected to the entity (no internal filtering)
   const linksToAggregate = links.filter(link => {
     return link.source === entity || link.target === entity;
   });
 
+  const linkDetailMap = Object.fromEntries(
+      allLinkTypes.map(t => [t, Object.fromEntries(data.allNodeTypes.map(nt => [nt, 0]))])
+  );
   const countsByRelationship = Object.fromEntries(allLinkTypes.map((t) => [t, 0]));
 
   for (const link of linksToAggregate) {
     const relationship = link.relationship ?? "missing";
+
+    const otherId = link.source === entity ? link.target : link.source;
+    const otherNode = nodeMap.get(otherId);
+    const nodeType = otherNode?.type ?? 'unknown';
+
     if (countsByRelationship.hasOwnProperty(relationship)) {
       countsByRelationship[relationship]++;
     } else {
       countsByRelationship["missing"]++;
+    }
+
+    if (linkDetailMap[relationship] && linkDetailMap[relationship][nodeType] !== undefined) {
+      linkDetailMap[relationship][nodeType]++;
+    } else if (linkDetailMap["missing"]) {
+      linkDetailMap["missing"][nodeType]++;
     }
   }
 
@@ -132,19 +146,17 @@ function renderChord(entity, activeKey = null) {
   const relationshipLabels = filteredRelationships.map((t) => linkDisplayLabels[t] || t.replace(/_/g, " "));
   const labels = [entity, ...relationshipLabels];
 
-  renderVisualization(matrix, labels, chordKeys, entity);
+  renderVisualization(matrix, labels, chordKeys, entity, linkDetailMap);
 }
 
-function renderVisualization(matrix, labels, chordKeys, entity) {
+function renderVisualization(matrix, labels, chordKeys, entity, linkDetailMap) {
   const colors = d3
       .scaleOrdinal()
       .domain(allLinkTypes)
       .range(linkColors.range());
 
   const width = 700;
-  const height = 650; // 🎯 FIX 1: Increased height for vertical label clearance
-
-  // FIX 2: Increased padding ensures the labels don't get cut off.
+  const height = 650;
   const radius = Math.min(width, height) / 2 - 70;
   const innerRadius = radius * 0.7;
   const outerRadius = radius * 0.85;
@@ -154,9 +166,9 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .append("svg")
       .attr("viewBox", `0 0 ${width} ${height}`)
       .attr("width", "100%")
-      .attr("height", "650px") // 🎯 FIX 1: Increased height for vertical label clearance
+      .attr("height", "650px")
       .append("g")
-      .attr("transform", `translate(${width / 2}, ${height / 2})`); // Center in new vertical space
+      .attr("transform", `translate(${width / 2}, ${height / 2})`);
 
   const chord = d3
       .chord()
@@ -169,7 +181,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
 
   const t = d3.select(tooltip.value);
 
-  // === ARCS (Outer Ring) ===
   svg
       .append("g")
       .selectAll("path")
@@ -188,7 +199,12 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .on("mouseover", function (event, d) {
         d3.select(this).attr("fill-opacity", 0.9);
         t.transition().duration(200).style("opacity", 0.95);
-        t.html(`<strong>${labels[d.index]}</strong><br/>Connections: ${d.value}`)
+
+        const content = d.index === 0
+            ? `<strong>${labels[d.index]}</strong>`
+            : `<strong>${labels[d.index]}</strong><br/>Total: ${d.value}`;
+
+        t.html(content)
             .style("left", `${event.clientX + 12}px`)
             .style("top", `${event.clientY - 12}px`);
       })
@@ -197,7 +213,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
         t.transition().duration(200).style("opacity", 0);
       });
 
-  // --- LABELS ---
   svg
       .append("g")
       .selectAll("text")
@@ -228,7 +243,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
         t.transition().duration(200).style("opacity", 0);
       });
 
-  // --- RIBBONS (The Arcs to Click) ---
   svg
       .append("g")
       .attr("fill-opacity", 0.75)
@@ -240,7 +254,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
         return colors(chordKeys[d.target.index]);
       })
       .attr("stroke", (d) => d3.rgb(colors(chordKeys[d.target.index])).darker())
-      // Add emission click handler to ribbons
       .on("click", function(event, d) {
         const relationshipKey = chordKeys[d.target.index];
         emit('link-filter-changed', relationshipKey);
@@ -248,9 +261,25 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .on("mouseover", function (event, d) {
         d3.select(this).attr("fill-opacity", 1);
         t.transition().duration(200).style("opacity", 0.95);
-        t.html(
-            `<strong>${labels[d.source.index]}</strong> → <strong>${labels[d.target.index]}</strong><br/>Value: ${d.source.value}`
-        )
+
+        const key = chordKeys[d.target.index];
+        const detail = linkDetailMap[key];
+
+        let detailHtml = `<strong>${labels[d.target.index]}</strong><br/>Total: ${d.source.value}`;
+
+        if (detail) {
+          const sortedTypes = Object.entries(detail)
+              .filter(([, count]) => count > 0)
+              .sort((a, b) => b[1] - a[1]);
+
+          detailHtml += '<hr style="margin: 4px 0; border-color: #555;">';
+
+          sortedTypes.forEach(([type, count]) => {
+            detailHtml += `${type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ')}: ${count}<br>`;
+          });
+        }
+
+        t.html(detailHtml)
             .style("left", `${event.clientX + 12}px`)
             .style("top", `${event.clientY - 12}px`);
       })
@@ -265,7 +294,7 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
 .chord-container {
   position: relative;
   width: 100%;
-  max-width: 850px;
+  max-width: 750px;
   margin: 0 auto;
 }
 
@@ -294,9 +323,7 @@ select {
   overflow: visible;
 }
 
-/* Tooltip style */
 .tooltip {
-  /* FIX: Using position: fixed for viewport coordinates, which aligns with clientX/Y */
   position: fixed;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;

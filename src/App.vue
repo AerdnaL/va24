@@ -8,14 +8,12 @@
       </b-row>
     </b-container>
 
-    <!-- Separation between Title and Chord -->
     <div class="my-5">
       <ChordDiagram
           @entity-changed="updatePrimaryEntity"
           @link-filter-changed="updateRelationshipFilter" />
     </div>
 
-    <!-- Separation between Chord and Force Network -->
     <div class="mt-5">
       <ForceNetwork
           :primary-entity-id="primaryEntity"
@@ -33,20 +31,17 @@ export default {
   components: {ChordDiagram, ForceNetwork},
   data() {
     return {
-      // 🎯 1. SHARED STATE: Initial entity for both components
       primaryEntity: "Mar de la Vida OJSC",
       activeRelationshipFilter: null,
-      // data: null, // Keep if you load data here, otherwise remove
     };
   },
   methods: {
-    // 🎯 2. EVENT HANDLER: Updates the shared state when ChordDiagram emits an event
     updatePrimaryEntity(newEntityId) {
       console.log(`App.vue: Primary entity changed to: ${newEntityId}`);
       this.primaryEntity = newEntityId;
     },
     updateRelationshipFilter(newKey) {
-      this.activeRelationshipFilter = newKey; // This updates the prop passed to ForceNetwork
+      this.activeRelationshipFilter = newKey;
     }
   }
 }

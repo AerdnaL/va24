@@ -1,6 +1,5 @@
 <template>
   <div class="force-layout">
-    <!-- === Left Sidebar === -->
     <div class="controls">
       <h3>Suspected Entities</h3>
       <div
@@ -61,7 +60,6 @@
         </label>
       </div>
 
-      <!-- ✅ Simplified Neighborhood Depth Slider -->
       <h3 style="margin-top: 1rem;">Neighborhood Depth</h3>
       <div class="slider-control">
         <input
@@ -79,7 +77,6 @@
       </div>
     </div>
 
-    <!-- === Graph Area === -->
     <div class="graph-container">
       <svg ref="svg"></svg>
       <div ref="tooltip" class="tooltip" style="opacity: 0"></div>
@@ -96,7 +93,6 @@ const props = defineProps({
     type: String,
     required: true,
   },
-  // 🎯 NEW PROP: Filter key received from Chord Diagram
   linkFilterKey: {
     type: [String, null],
     default: null,
@@ -156,31 +152,6 @@ const nodeImageSources = {
   "unknown": "/icons/unknown.svg",
 };
 
-const nodeColor = d3
-    .scaleOrdinal()
-    .domain([
-      "person",
-      "organization",
-      "company",
-      "political_organization",
-      "location",
-      "vessel",
-      "event",
-      "movement",
-      "unknown",
-    ])
-    .range([
-      "#3498DB",
-      "#9B59B6",
-      "#1ABC9C",
-      "#E67E22",
-      "#2ECC71",
-      "#F1C40F",
-      "#E74C3C",
-      "#8E44AD",
-      "#95A5A6",
-    ]);
-
 const linkColors = d3
     .scaleOrdinal()
     .domain([
@@ -191,8 +162,6 @@ const linkColors = d3
       "missing",
     ])
     .range(["#1f77b4", "#2ca02c", "#FF8C00", "#9467bd", "#ccc"]);
-
-// --- Function Definitions ---
 
 function drag(sim) {
   function started(event) {
@@ -221,7 +190,6 @@ function getNeighborhood(data, suspectsSet, allowedTypes, depth = 1) {
 
   const suspects = new Set([...suspectsSet].map(String));
 
-  // LEVEL 1: nodes directly connected to suspects
   const level1 = new Set();
   for (const l of links) {
     if (!allowedTypes.has(l.relationship)) continue;
@@ -254,7 +222,6 @@ function getNeighborhood(data, suspectsSet, allowedTypes, depth = 1) {
     return getFilteredData([...suspects, ...level1]);
   }
 
-  // LEVEL 2: nodes directly connected to level1 nodes
   const level2 = new Set();
   for (const l of links) {
     if (!allowedTypes.has(l.relationship)) continue;
@@ -291,7 +258,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
   const mainGroup = svgEl.append("g").attr("class", "main-group");
 
   const defs = svgEl.append("defs");
-  // Defs code removed for brevity
 
   const simulation = d3
       .forceSimulation(filteredNodes)
@@ -302,7 +268,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
 
   simulationRef.value = simulation;
 
-  // Links attached to mainGroup
   const link = mainGroup
       .append("g")
       .attr("stroke-opacity", 0.9)
@@ -312,7 +277,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .attr("stroke", (d) => linkColors(d.relationship))
       .attr("stroke-width", 1);
 
-  // Node Groups for Images and Text Labels
   const nodeGroup = mainGroup
       .append("g")
       .attr("class", "nodes")
@@ -321,7 +285,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .join("g")
       .call(drag(simulation));
 
-  // Draw the <image> element for custom SVG icons
   const nodeImages = nodeGroup.append("image")
       .attr("href", (d) => {
         const rawPath = nodeImageSources[d.type] || nodeImageSources['unknown'];
@@ -332,17 +295,15 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .attr("x", (d) => -(suspects.has(d.id) ? ICON_SIZE_SUSPECT / 2 : ICON_SIZE_DEFAULT / 2))
       .attr("y", (d) => -(suspects.has(d.id) ? ICON_SIZE_SUSPECT / 2 : ICON_SIZE_DEFAULT / 2));
 
-  // Optional: Add a subtle circular stroke around suspects for emphasis
   if (nodeGroup.size() > 0) {
     nodeGroup.select(function(d) { return suspects.has(d.id) ? this : null; })
-        .insert("circle", "image") // Insert circle behind the image
+        .insert("circle", "image")
         .attr("r", 14)
         .attr("fill", "transparent")
         .attr("stroke", "#E74C3C")
         .attr("stroke-width", 2.5);
   }
 
-  // Add the text label
   nodeGroup.append("text")
       .attr("text-anchor", "middle")
       .attr("y", (d) => (suspects.has(d.id) ? 22 : 16))
@@ -351,7 +312,6 @@ function renderGraph(filteredNodes, filteredLinks, suspects) {
       .style("pointer-events", "none")
       .text((d) => d.name || d.id);
 
-  // Apply mouse/tooltip handlers to the nodeImages selection
   nodeImages
       .on("mouseover", (event, d) => {
         t.transition().duration(200).style("opacity", 0.9);
@@ -436,24 +396,18 @@ function updateGraph() {
   renderGraph(filteredNodes, filteredLinks, suspects);
 }
 
-// 3. WATCHER: When the primary entity prop changes (from dropdown)
 watch(() => props.primaryEntityId, (newId) => {
   activeSuspects.value = [newId];
   depthLevel.value = 2;
-  // The linkFilterKey watcher will handle the link filter state if it's set.
   updateGraph();
 }, { immediate: false });
 
-// 🎯 NEW WATCHER: When the link filter prop changes (from arc click)
 watch(() => props.linkFilterKey, (newKey) => {
   if (newKey) {
-    // Chord click: Override manual filter and set to only the clicked key
     activeLinkTypes.value = [newKey];
   } else {
-    // Chord reset (null): Reset the filter to allow all link types
     activeLinkTypes.value = linkTypes.map(t => t.key);
   }
-  // Redraw the graph with the new link filters applied
   updateGraph();
 }, { immediate: false });
 
@@ -473,7 +427,6 @@ onMounted(async () => {
   updateGraph();
 });
 
-// The main watch handles user interactions with the sidebar controls
 watch([activeSuspects, activeLinkTypes, depthLevel, activeNodeTypes], updateGraph, { deep: true });
 onBeforeUnmount(() => simulationRef.value?.stop());
 
@@ -551,7 +504,7 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 }
 
 .tooltip {
-  position: fixed; /* This is crucial for pageX/Y to work reliably */
+  position: fixed;
   text-align: left;
   padding: 8px;
   font: 12px sans-serif;
@@ -564,16 +517,16 @@ onBeforeUnmount(() => simulationRef.value?.stop());
 }
 
 .icon-box-legend {
-  width: 18px; /* Slightly larger container to hold the icon */
+  width: 18px;
   height: 18px;
-  display: inline-flex; /* Use flex to easily center the image */
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-right: 6px;
 }
 
 .legend-icon {
-  width: 14px; /* Icon size */
+  width: 14px;
   height: 14px;
 }
 
