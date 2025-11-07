@@ -3,17 +3,24 @@
     <b-container class="d-flex justify-content-center mt-5">
       <b-row>
         <b-col>
-          <h1>Project Visualization Dashboard</h1>
+          <h1>Visual Analytics 2024 - VAST 2023 MC1</h1>
         </b-col>
       </b-row>
     </b-container>
 
-    <ChordDiagram
-        @entity-changed="updatePrimaryEntity"
-        @link-filter-changed="updateRelationshipFilter" />
-    <ForceNetwork
-        :primary-entity-id="primaryEntity"
-        :link-filter-key="activeRelationshipFilter" />
+    <!-- Separation between Title and Chord -->
+    <div class="my-5">
+      <ChordDiagram
+          @entity-changed="updatePrimaryEntity"
+          @link-filter-changed="updateRelationshipFilter" />
+    </div>
+
+    <!-- Separation between Chord and Force Network -->
+    <div class="mt-5">
+      <ForceNetwork
+          :primary-entity-id="primaryEntity"
+          :link-filter-key="activeRelationshipFilter" />
+    </div>
   </div>
 </template>
 
@@ -24,7 +31,7 @@ import ForceNetwork from "@/components/ForceNetwork.vue";
 export default {
   name: 'App',
   components: {ChordDiagram, ForceNetwork},
-  data(){
+  data() {
     return {
       // 🎯 1. SHARED STATE: Initial entity for both components
       primaryEntity: "Mar de la Vida OJSC",

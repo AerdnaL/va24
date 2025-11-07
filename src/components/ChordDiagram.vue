@@ -26,7 +26,6 @@ const tooltip = ref(null);
 const dataRef = ref(null);
 
 const selectedEntity = ref("Mar de la Vida OJSC");
-// activeRelationshipKey is no longer needed for internal chord filtering
 
 // Entities of interest
 const entities = [
@@ -74,7 +73,6 @@ onMounted(async () => {
     }));
 
     dataRef.value = data;
-    // Pass null as the filter key since the chord should always show full data
     renderChord(selectedEntity.value, null);
   } catch (err) {
     console.error("Error loading dataset:", err);
@@ -90,7 +88,6 @@ function handleEntityChange() {
 
 function updateChord() {
   d3.select(chart.value).selectAll("*").remove();
-  // Always render without an active internal filter key
   renderChord(selectedEntity.value, null);
 }
 
@@ -135,7 +132,6 @@ function renderChord(entity, activeKey = null) {
   const relationshipLabels = filteredRelationships.map((t) => linkDisplayLabels[t] || t.replace(/_/g, " "));
   const labels = [entity, ...relationshipLabels];
 
-  // Pass the raw keys (for finding the clicked relationship)
   renderVisualization(matrix, labels, chordKeys, entity);
 }
 
@@ -146,8 +142,10 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .range(linkColors.range());
 
   const width = 700;
-  const height = 500;
-  const radius = Math.min(width, height) / 2 - 40;
+  const height = 650; // 🎯 FIX 1: Increased height for vertical label clearance
+
+  // FIX 2: Increased padding ensures the labels don't get cut off.
+  const radius = Math.min(width, height) / 2 - 70;
   const innerRadius = radius * 0.7;
   const outerRadius = radius * 0.85;
 
@@ -156,9 +154,9 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .append("svg")
       .attr("viewBox", `0 0 ${width} ${height}`)
       .attr("width", "100%")
-      .attr("height", "400px")
+      .attr("height", "650px") // 🎯 FIX 1: Increased height for vertical label clearance
       .append("g")
-      .attr("transform", `translate(${width / 2}, ${height / 2})`);
+      .attr("transform", `translate(${width / 2}, ${height / 2})`); // Center in new vertical space
 
   const chord = d3
       .chord()
@@ -171,7 +169,7 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
 
   const t = d3.select(tooltip.value);
 
-  // --- ARCS (Outer Ring) ---
+  // === ARCS (Outer Ring) ===
   svg
       .append("g")
       .selectAll("path")
@@ -187,7 +185,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       })
       .attr("d", arc)
       .attr("stroke-width", 1)
-      // 🎯 TOOLTIP FIX: Use clientX/Y
       .on("mouseover", function (event, d) {
         d3.select(this).attr("fill-opacity", 0.9);
         t.transition().duration(200).style("opacity", 0.95);
@@ -219,7 +216,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
       .style("font-size", "16px")
       .style("fill", "#222")
       .style("cursor", "default")
-      // 🎯 TOOLTIP FIX: Use clientX/Y
       .on("mouseover", function (event, d) {
         d3.select(this).style("font-weight", "700");
         t.transition().duration(200).style("opacity", 0.95);
@@ -249,7 +245,6 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
         const relationshipKey = chordKeys[d.target.index];
         emit('link-filter-changed', relationshipKey);
       })
-      // 🎯 TOOLTIP FIX: Use clientX/Y
       .on("mouseover", function (event, d) {
         d3.select(this).attr("fill-opacity", 1);
         t.transition().duration(200).style("opacity", 0.95);
@@ -270,7 +265,7 @@ function renderVisualization(matrix, labels, chordKeys, entity) {
 .chord-container {
   position: relative;
   width: 100%;
-  max-width: 750px;
+  max-width: 850px;
   margin: 0 auto;
 }
 
@@ -301,7 +296,7 @@ select {
 
 /* Tooltip style */
 .tooltip {
-  /* 🎯 FIX 1: Use fixed position for accurate mouse tracking */
+  /* FIX: Using position: fixed for viewport coordinates, which aligns with clientX/Y */
   position: fixed;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
